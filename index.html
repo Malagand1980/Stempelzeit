@@ -128,7 +128,7 @@ body.mini .haupt-only{display:none}
   <div class="mnav"><button class="x" id="mp" aria-label="Vorheriger Monat">‹</button><p class="h" id="mh" style="margin:0">Dieser Monat</p><button class="x" id="mn" aria-label="Nächster Monat">›</button></div>
   <div id="list"></div>
   <button id="add" style="margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(56,232,255,.12);color:var(--cy);border:1px solid var(--ln)">+ Eintrag hinzufügen</button>
-  <button class="haupt-only" id="uadd" style="margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(56,232,255,.12);color:var(--cy);border:1px solid var(--ln)">+ Urlaub eintragen</button>
+  <button class="haupt-only" id="uadd" style="margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(139,92,255,.15);color:#c4b0ff;border:1px solid var(--ln)">🌴 Urlaub eintragen</button>
   <div class="mini-only">
     <button id="xp">Nach Excel exportieren</button>
     <p id="xmsg"></p>
@@ -263,7 +263,7 @@ function render(){
   var lst=curDays().filter(function(x){return x.date.indexOf(monthPrefix())==0});
   if(!mini){lst=lst.concat(S.urlaub.filter(function(x){return x.date.indexOf(monthPrefix())==0}).map(function(x){return {id:x.id,date:x.date,c:-1,u:true}}));lst.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.c-b.c})}
   lst.slice().reverse().forEach(function(x){
-    if(x.u){var ud=x.date.split('-');html+='<div class="it"><div>'+ud[2]+'.'+ud[1]+'. · Urlaub<span class="tag u">Urlaub</span><small>'+hm(Math.round((+S.set.ct||0)*60))+' h · '+eur(upay())+'</small></div><span><button class="x" data-uv="'+x.id+'" aria-label="Löschen">✕</button></span></div>';return}
+    if(x.u){var ud=x.date.split('-');html+='<div class="it"><div>'+ud[2]+'.'+ud[1]+'. · 🌴 Urlaub<span class="tag u">Urlaub</span><small>'+hm(Math.round((+S.set.ct||0)*60))+' h · '+eur(upay())+'</small></div><span><button class="x" data-uv="'+x.id+'" aria-label="Löschen">✕</button></span></div>';return}
     var d=x.date.split('-'),net=x.net,pay=x.pay,extra='';
     if(mini){var i=miniInfo(x);net=i.net;pay=i.pay;if(i.abzug)extra=' · Pause '+i.abzug+' Min.'}
     html+='<div class="it"><div>'+d[2]+'.'+d[1]+'. · '+hm(x.c)+'–'+hm(x.g%1440)+'<small>Netto '+hm(net)+' h · '+eur(pay)+extra+'</small></div><span><button class="x" data-ed="'+x.id+'" aria-label="Bearbeiten">✎</button><button class="x" data-id="'+x.id+'" aria-label="Löschen">✕</button></span></div>';
