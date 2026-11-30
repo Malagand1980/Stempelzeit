@@ -283,7 +283,7 @@ function render(){
 
   // Hinweis, wenn im anderen Job noch eingestempelt
   var other=mini?S.open:S.mopen;
-  document.getElementById('other').textContent=other?('Achtung: Im '+(mini?'Hauptjob':'Minijob')+' bist du noch eingestempelt.'):'';
+  document.getElementById('other').textContent=autoMsg||(other?('Achtung: Im '+(mini?'Hauptjob':'Minijob')+' bist du noch eingestempelt.'):'');
 
   document.getElementById('xpfad').innerHTML='Speichern in Google Drive unter:<br><b>Meine Ablage › Claude-Ablage › Stempelzeit › '+(mini?'Minijob':'Hauptjob')+'</b>';
   document.getElementById('mlohn').textContent='Stundenlohn wie im Hauptjob: '+eur(+S.set.wage||0)+' (änderbar im Hauptjob-Modus).';
@@ -313,26 +313,39 @@ function render(){
 document.getElementById('mh-haupt').onclick=function(){S.mode='haupt';save();render()};
 document.getElementById('mh-mini').onclick=function(){S.mode='mini';save();render()};
 
-document.getElementById('in').onclick=function(){
-  if(isMini()){if(!S.mopen){S.mopen={ts:Date.now()};save();render()}}
-  else if(!S.open){S.open={ts:Date.now()};save();render()}
-};
-document.getElementById('out').onclick=function(){
-  var mini=isMini(),o=mini?S.mopen:S.open;
-  if(!o)return;
-  var od=new Date(o.ts),now=new Date(),c=kommen(od),g=Math.max(c,r15(minOf(now)));
+// Ausstempeln eines Jobs (mini=true: Minijob). Gibt die gerundete Gehen-Zeit zurück.
+function ausstempeln(mini,now){
+  var o=mini?S.mopen:S.open;
+  if(!o)return null;
+  var od=new Date(o.ts),c=kommen(od),g=Math.max(c,r15(minOf(now)));
   if(dkey(now)!==dkey(od))g=1440;
   if(mini){
-    S.mdays.push({id:Date.now(),date:dkey(od),c:c,g:g});
+    S.mdays.push({id:now.getTime(),date:dkey(od),c:c,g:g});
     S.mopen=null;save();render();
     exportMini(true);
   }else{
     var r=calc(c,g);
-    S.days.push({id:Date.now(),date:dkey(od),c:c,g:g,net:r.net,pay:r.pay});
+    S.days.push({id:now.getTime(),date:dkey(od),c:c,g:g,net:r.net,pay:r.pay});
     S.open=null;save();render();
     exportHaupt(true);
   }
+  return g;
+}
+// Hinweis nach automatischem Ausstempeln (bleibt bis zum nächsten Stempeln stehen)
+var autoMsg='';
+document.getElementById('in').onclick=function(){
+  var mini=isMini(),now=new Date();
+  if(mini?S.mopen:S.open)return;
+  autoMsg='';
+  // Beide Jobs gleichzeitig geht nicht: der andere Job wird zur selben Zeit ausgestempelt
+  if(mini?S.open:S.mopen){
+    var g=ausstempeln(!mini,now);
+    autoMsg=(mini?'Hauptjob':'Minijob')+' wurde automatisch ausgestempelt (Gehen '+hm(g%1440)+' Uhr).';
+  }
+  if(mini)S.mopen={ts:now.getTime()};else S.open={ts:now.getTime()};
+  save();render();
 };
+document.getElementById('out').onclick=function(){autoMsg='';ausstempeln(isMini(),new Date())};
 document.getElementById('list').onclick=function(e){
   var ed=e.target.closest?e.target.closest('[data-ed]'):null;
   if(ed){openEd(ed.getAttribute('data-ed'));return}
