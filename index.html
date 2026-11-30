@@ -67,6 +67,9 @@ input:focus{outline:0;border-color:var(--cy);box-shadow:0 0 12px rgba(56,232,255
 .dlg .box label{font-size:13px;color:var(--mu);display:block}
 #emsg{color:var(--rd);margin:0 0 10px;font-size:14px}
 #eno{background:var(--mu)}#esv{background:var(--gr);color:#02150e}
+#uno{background:var(--mu)}#usv{background:var(--gr);color:#02150e}
+#umsg{color:var(--rd);margin:0 0 10px;font-size:14px}
+.tag.u{color:var(--cy);border-color:rgba(56,232,255,.5)}
 .x+.x{padding-left:4px}
 .mnav{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .mnav .x{font-size:26px;color:var(--cy);padding:2px 10px}
@@ -112,6 +115,7 @@ body.mini .haupt-only{display:none}
     </div>
     <div class="row" style="margin-top:10px">
       <label>Vertrag (Std./Tag)<input id="ct" type="number" inputmode="decimal" step="0.25"></label>
+      <label>Urlaubszuschlag (%)<input id="uz" type="number" inputmode="decimal" step="1"></label>
     </div>
   </div>
   <div class="mini-only">
@@ -124,6 +128,7 @@ body.mini .haupt-only{display:none}
   <div class="mnav"><button class="x" id="mp" aria-label="Vorheriger Monat">‹</button><p class="h" id="mh" style="margin:0">Dieser Monat</p><button class="x" id="mn" aria-label="Nächster Monat">›</button></div>
   <div id="list"></div>
   <button id="add" style="margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(56,232,255,.12);color:var(--cy);border:1px solid var(--ln)">+ Eintrag hinzufügen</button>
+  <button class="haupt-only" id="uadd" style="margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(56,232,255,.12);color:var(--cy);border:1px solid var(--ln)">+ Urlaub eintragen</button>
   <div class="mini-only">
     <button id="xp">Nach Excel exportieren</button>
     <p id="xmsg"></p>
@@ -139,15 +144,19 @@ body.mini .haupt-only{display:none}
 <div class="dlg" id="dlg"><div class="box"><p id="dtx">Eintrag wirklich löschen?</p><div class="btns"><button id="no">Abbrechen</button><button id="yes">Löschen</button></div></div></div>
 <div class="dlg" id="edlg"><div class="box"><p id="etx">Eintrag bearbeiten</p><label>Datum<input id="ed" type="date"></label><div class="row" style="margin:10px 0"><label>Kommen<input id="ec" type="time"></label><label>Gehen<input id="eg" type="time"></label></div><p id="emsg"></p><div class="btns"><button id="eno">Abbrechen</button><button id="esv">Speichern</button></div></div></div>
 
+<div class="dlg" id="udlg"><div class="box"><p>Urlaub eintragen</p><div class="row" style="margin:10px 0"><label>Von<input id="uf" type="date"></label><label>Bis<input id="ut" type="date"></label></div><p class="hint" style="margin:0 0 10px">Jeder Werktag (Mo–Fr) wird mit den Vertragsstunden zum Stundenlohn plus Urlaubszuschlag vergütet. Feiertage bitte nachher einzeln löschen.</p><p id="umsg"></p><div class="btns"><button id="uno">Abbrechen</button><button id="usv">Speichern</button></div></div></div>
+
 <script>
 var KEY='marcel-stempelzeit-v1';
 var S={open:null,days:[],set:{wage:25,ot:25,ct:7.5,sh:'06:00'}};
 try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(p&&p.set){S=p}}}catch(e){}
 // Minijob-Daten (werden bei alten Speicherständen ergänzt)
 if(!S.mdays)S.mdays=[];
+if(!S.urlaub)S.urlaub=[];
+if(S.set.uz===undefined)S.set.uz=30;
 if(S.mopen===undefined)S.mopen=null;
 if(S.mode!=='mini')S.mode='haupt';
-var lastHtml='',pendingId=null;
+var lastHtml='',pendingId=null,pendingU=false;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function pad(n){return (n<10?'0':'')+n}
 function hm(m){return pad(Math.floor(m/60))+':'+pad(m%60)}
@@ -159,6 +168,7 @@ function minOf(d){return d.getHours()*60+d.getMinutes()}
 function rK(m){var r=m%15,b=m-r;return r>=5?b+15:b}
 function kommen(d){return rK(minOf(d))}
 function pauseFor(span){return span>540?45:(span>360?30:0)}
+function upay(){return (+S.set.ct||0)*(+S.set.wage||0)*(1+(+S.set.uz||0)/100)}
 function calc(c,g){
   var span=Math.max(0,g-c),pause=pauseFor(span),net=Math.max(0,span-pause);
   var lim=Math.round(S.set.ct*60),reg=Math.min(net,lim),ov=Math.max(0,net-lim);
@@ -210,6 +220,7 @@ function render(){
 
   if(!mini){
     S.days.filter(function(x){return x.date.indexOf(monthPrefix())==0}).forEach(function(x){total+=x.pay;mins+=x.net});
+    S.urlaub.filter(function(x){return x.date.indexOf(monthPrefix())==0}).forEach(function(){total+=upay();mins+=Math.round((+S.set.ct||0)*60)});
     if(o){
       var od=new Date(o.ts),c=kommen(od),g=r15(minOf(now));
       var live=calc(c,Math.max(c,g));if(dkey(od).indexOf(viewMonth)==0){total+=live.pay;mins+=live.net}
@@ -249,7 +260,10 @@ function render(){
   document.getElementById('mh').textContent=monthLabel(viewMonth)+' ('+eur(total)+')';
   document.getElementById('mn').disabled=viewMonth>=realMonth();
 
-  curDays().filter(function(x){return x.date.indexOf(monthPrefix())==0}).slice().reverse().forEach(function(x){
+  var lst=curDays().filter(function(x){return x.date.indexOf(monthPrefix())==0});
+  if(!mini){lst=lst.concat(S.urlaub.filter(function(x){return x.date.indexOf(monthPrefix())==0}).map(function(x){return {id:x.id,date:x.date,c:-1,u:true}}));lst.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.c-b.c})}
+  lst.slice().reverse().forEach(function(x){
+    if(x.u){var ud=x.date.split('-');html+='<div class="it"><div>'+ud[2]+'.'+ud[1]+'. · Urlaub<span class="tag u">Urlaub</span><small>'+hm(Math.round((+S.set.ct||0)*60))+' h · '+eur(upay())+'</small></div><span><button class="x" data-uv="'+x.id+'" aria-label="Löschen">✕</button></span></div>';return}
     var d=x.date.split('-'),net=x.net,pay=x.pay,extra='';
     if(mini){var i=miniInfo(x);net=i.net;pay=i.pay;if(i.abzug)extra=' · Pause '+i.abzug+' Min.'}
     html+='<div class="it"><div>'+d[2]+'.'+d[1]+'. · '+hm(x.c)+'–'+hm(x.g%1440)+'<small>Netto '+hm(net)+' h · '+eur(pay)+extra+'</small></div><span><button class="x" data-ed="'+x.id+'" aria-label="Bearbeiten">✎</button><button class="x" data-id="'+x.id+'" aria-label="Löschen">✕</button></span></div>';
@@ -284,18 +298,26 @@ document.getElementById('out').onclick=function(){
 document.getElementById('list').onclick=function(e){
   var ed=e.target.closest?e.target.closest('[data-ed]'):null;
   if(ed){openEd(ed.getAttribute('data-ed'));return}
+  var uv=e.target.closest?e.target.closest('[data-uv]'):null;
+  if(uv){
+    pendingId=uv.getAttribute('data-uv');pendingU=true;
+    var ux=S.urlaub.filter(function(d){return String(d.id)===pendingId})[0];
+    if(ux){var up=ux.date.split('-');document.getElementById('dtx').textContent='Urlaubstag '+up[2]+'.'+up[1]+'. wirklich löschen?'}
+    document.getElementById('dlg').className='dlg on';return;
+  }
   var b=e.target.closest?e.target.closest('[data-id]'):null;
   if(!b)return;
+  pendingU=false;
   pendingId=b.getAttribute('data-id');
   var x=curDays().filter(function(d){return String(d.id)===pendingId})[0];
   if(x){var p=x.date.split('-');document.getElementById('dtx').textContent=(isMini()?'Minijob-':'')+'Eintrag vom '+p[2]+'.'+p[1]+'. ('+hm(x.c)+'–'+hm(x.g%1440)+') wirklich löschen?'+(isMini()?' In Excel bleibt er stehen und muss dort von Hand entfernt werden.':'')}
   document.getElementById('dlg').className='dlg on';
 };
-document.getElementById('no').onclick=function(){pendingId=null;document.getElementById('dlg').className='dlg'};
+document.getElementById('no').onclick=function(){pendingId=null;pendingU=false;document.getElementById('dlg').className='dlg'};
 document.getElementById('yes').onclick=function(){
   var flt=function(d){return String(d.id)!==pendingId};
-  if(isMini())S.mdays=S.mdays.filter(flt);else S.days=S.days.filter(flt);
-  pendingId=null;document.getElementById('dlg').className='dlg';save();render();
+  if(pendingU)S.urlaub=S.urlaub.filter(flt);else if(isMini())S.mdays=S.mdays.filter(flt);else S.days=S.days.filter(flt);
+  pendingId=null;pendingU=false;document.getElementById('dlg').className='dlg';save();render();
 };
 var editId=null;
 function tm(v){var p=(v||'').split(':');return p.length==2?(+p[0])*60+(+p[1]):null}
@@ -330,7 +352,29 @@ document.getElementById('esv').onclick=function(){
 };
 document.getElementById('mp').onclick=function(){viewMonth=shiftMonth(viewMonth,-1);render()};
 document.getElementById('mn').onclick=function(){if(viewMonth<realMonth()){viewMonth=shiftMonth(viewMonth,1);render()}};
-var f={wage:'wage',ot:'ot',ct:'ct'};
+document.getElementById('uadd').onclick=function(){
+  var t=dkey(new Date());
+  document.getElementById('uf').value=t;document.getElementById('ut').value=t;
+  document.getElementById('umsg').textContent='';
+  document.getElementById('udlg').className='dlg on';
+};
+document.getElementById('uno').onclick=function(){document.getElementById('udlg').className='dlg'};
+document.getElementById('usv').onclick=function(){
+  var a=document.getElementById('uf').value,b=document.getElementById('ut').value,m=document.getElementById('umsg');
+  if(!a||!b){m.textContent='Bitte Von- und Bis-Datum ausfüllen.';return}
+  if(b<a){m.textContent='Das Bis-Datum liegt vor dem Von-Datum.';return}
+  var pa=a.split('-'),pb=b.split('-'),d=new Date(+pa[0],+pa[1]-1,+pa[2]),e=new Date(+pb[0],+pb[1]-1,+pb[2]);
+  if((e-d)/864e5>400){m.textContent='Zeitraum zu lang (max. 400 Tage).';return}
+  var n=0,have={};S.urlaub.forEach(function(x){have[x.date]=1});
+  for(;d<=e;d.setDate(d.getDate()+1)){
+    var w=d.getDay(),k=dkey(d);
+    if(w>=1&&w<=5&&!have[k]){S.urlaub.push({id:Date.now()+n,date:k});n++}
+  }
+  S.urlaub.sort(function(x,y){return x.date<y.date?-1:x.date>y.date?1:0});
+  if(!n){m.textContent='Keine neuen Werktage im Zeitraum.';return}
+  document.getElementById('udlg').className='dlg';save();render();
+};
+var f={wage:'wage',ot:'ot',ct:'ct',uz:'uz'};
 Object.keys(f).forEach(function(k){
   var el=document.getElementById(f[k]);el.value=S.set[k];
   el.oninput=function(){S.set[k]=k=='sh'?el.value:parseFloat(el.value.replace(',','.'))||0;save();render()};
