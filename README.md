@@ -1,0 +1,99 @@
+# Projekt: Marcel’s Stempelzeit
+
+Diese Datei beschreibt den aktuellen Stand der App, damit in diesem Projekt direkt weitergearbeitet werden kann. Der vollständige Quellcode liegt als zweite Datei bei: `stempelzeit.html`.
+
+## Was die App ist
+
+- Web-App zur Arbeitszeiterfassung für Marcels Hauptjob.
+- Läuft auf Marcels Android-Handy (Google Pixel) als Icon auf dem Startbildschirm.
+- Eine einzelne HTML-Datei, veröffentlicht als Claude-Artifact:
+  **https://claude.ai/artifact/MmZ9Ttv5HuiVReDwxFBL2t**
+- Das Icon auf dem Handy zeigt auf diesen Link. Änderungen deshalb immer **am selben Artifact** veröffentlichen (Artifact über den Link lesen, ändern, mit derselben URL neu veröffentlichen). Ein neues Artifact mit neuer URL würde auf dem Handy nicht ankommen.
+- Daten liegen im `localStorage` des Browsers, Schlüssel `marcel-stempelzeit-v1`. Bei Updates muss das Datenformat kompatibel bleiben, damit Marcels Einträge erhalten bleiben.
+
+## Bedienung
+
+- Große Live-Uhr oben.
+- Grüner Knopf **Kommen**, roter Knopf **Gehen**. Pausenknöpfe gibt es bewusst nicht.
+- **Einstellungen** (alle änderbar, werden gespeichert):
+  - Stundenlohn: 25 €
+  - Überstundenzuschlag: 25 %
+  - Vertrag: 7,5 Std./Tag
+  - Urlaubszuschlag: 30 %
+- **Monatsliste** der Einträge:
+  - ✎ bearbeitet Datum, Kommen und Gehen (Eintrag wird neu berechnet).
+  - ✕ löscht nach Nachfrage in einem eigenen Dialog (kein Browser-`confirm`, das war auf dem Handy blockiert).
+  - „+ Eintrag hinzufügen“ für vergessene Stempelungen (Marcel stempelt in der Firma an der Stempeluhr und vergisst es manchmal in der App).
+  - „🌴 Urlaub eintragen“ mit Von- und Bis-Datum.
+- **Monats-Historie:** Pfeile ‹ › blättern durch die Monate. Über der Liste steht der Monatsname mit Monatsbrutto in Klammern, z. B. „September 2026 (1.234,56 €)“. Weiter als der aktuelle Monat geht es nicht.
+- **Untere Leiste:** links der Countdown, Mitte „Stunden (Monat)“ im Format Std:Min, rechts „Brutto bisher (Monat)“. Beide Summen gelten für den angezeigten Monat.
+
+## Rundung (15-Minuten-Taktung)
+
+**Kommen:** bis 4 Minuten nach der Viertelstunde abrunden, ab der 5. Minute aufrunden.
+- 21:30 → 21:30, 21:34 → 21:30, 21:35 → 21:45, 22:21 → 22:30
+
+**Gehen:** erst ab 4 Minuten vor der nächsten Viertelstunde aufrunden (ab Minute 11), sonst abrunden.
+- 21:35 → 21:30, 21:41 → 21:45, 13:56 → 14:00
+- Kommen 22:00, Gehen 22:04 / 22:05 / 22:06 → 22:00 (0 Minuten); Gehen 22:11 → 22:15
+
+**Sonstiges:**
+- Schichtbeginn ist völlig offen, keine feste Frühestzeit.
+- Liegt Gehen vor Kommen, zählt Gehen als nächster Tag (Nachtschicht).
+
+## Pause (nach gerundeter Anwesenheit)
+
+- bis einschließlich 6 Stunden: keine Pause (Kommen 6:00, Gehen 12:00 → 6:00 h)
+- über 6 bis 9 Stunden: 30 Minuten (Gehen 12:15 → 5:45 h)
+- über 9 Stunden: 45 Minuten
+
+## Lohnberechnung
+
+- Gerechnet wird immer mit den gerundeten Zeiten, nie mit ungeraden Minuten.
+- Netto bis 7,5 Stunden: Stundenlohn.
+- Netto über 7,5 Stunden: Überstunden mit Zuschlag (25 %).
+- Geprüftes Beispiel: 5:15–17:00 → Anwesenheit 11:45, Pause 45 min, netto 11:00 h → 7,5 × 25 € + 3,5 × 31,25 € = **296,88 €**.
+- Beispiel: Kommen 5:00 → 8 Stunden um 13:00 (7,5 Pflicht + 30 min Pause), Gehen 14:00 → 1 Überstunde.
+
+## Urlaub
+
+- Jeder Werktag (Montag bis Freitag) im Zeitraum wird ein Urlaubseintrag.
+- Vergütung pro Tag: 7,5 Std. × Stundenlohn × (1 + Urlaubszuschlag) = 7,5 × 25 € × 1,30 = **243,75 €**.
+- Urlaubstage zählen zum Monatsbrutto, aber **nicht** zu „Stunden (Monat)“.
+- Urlaubseinträge haben kein ✎, nur ✕.
+- Feiertage werden noch nicht berücksichtigt.
+
+## Countdown
+
+- Läuft ab der gerundeten Kommen-Zeit bis zu dem Moment, ab dem die zusätzliche Viertelstunde Pause greift: **9 Std. 11 Min. nach gerundetem Kommen** (Kommen 6:00 → bis 15:11; Gehen um 15:10 zählt noch als 9:00 Anwesenheit).
+- Danach zählt er rot mit „+“ hoch.
+
+## Design
+
+- Futuristisch und immer dunkel: Raster-Hintergrund mit Leuchtverläufen in Violett, Cyan und Grün.
+- Milchglas-Karten, Schrift Orbitron (Google Fonts) für Titel, Uhr, Knöpfe und Zahlen.
+- Kommen leuchtet grün, Gehen rot-pink, Countdown cyan (rot bei Überschreitung), Brutto grün.
+
+## Datenformat (localStorage)
+
+```
+{
+  open: null | { ts: <Zeitstempel ms beim Kommen> },
+  days: [ { id, date:"JJJJ-MM-TT", c:<Kommen-Minuten>, g:<Gehen-Minuten, >1440 = nächster Tag>,
+            net:<Netto-Minuten>, pay:<Euro>, u:1 nur bei Urlaub } ],
+  set: { wage, ot, ct, vz }
+}
+```
+
+## Hinweise für Änderungen
+
+- Gespeicherte Einträge werden bei Regeländerungen **nicht** automatisch neu berechnet. Sie aktualisieren sich erst, wenn man sie mit ✎ neu speichert (Urlaub: löschen und neu eintragen).
+- Marcel öffnete die App früher als heruntergeladene Datei (`content://…`). Jetzt nutzt er den Artifact-Link als Startbildschirm-Icon, nur so kommen Updates an.
+- Die App kann über „Teilen“ am Artifact an andere weitergegeben werden. Jeder hat dann eigene Daten auf dem eigenen Handy. Die Rundungs- und Pausenregeln sind auf Marcels Firma zugeschnitten.
+
+## Mögliche nächste Schritte
+
+- Export und Import der Einträge als Sicherung.
+- Feiertage beim Urlaub auslassen.
+- Betrag pro Eintrag auf ganze Cent runden.
+- Urlaubsstunden optional in „Stunden (Monat)“ mitzählen.
