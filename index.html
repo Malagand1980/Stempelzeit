@@ -153,7 +153,12 @@ try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(p&&p.set)
 // Minijob-Daten (werden bei alten Speicherständen ergänzt)
 if(!S.mdays)S.mdays=[];
 if(!S.urlaub)S.urlaub=[];
+// Artifact-Stand: Urlaub lag als u:1 in days, Zuschlag hieß vz -> übernehmen
+if(S.set.uz===undefined&&S.set.vz!==undefined)S.set.uz=S.set.vz;
 if(S.set.uz===undefined)S.set.uz=30;
+(function(){var have={},mv=false;S.urlaub.forEach(function(x){have[x.date]=1});
+  S.days=(S.days||[]).filter(function(x){if(!x.u)return true;if(!have[x.date]){S.urlaub.push({id:x.id,date:x.date});have[x.date]=1}mv=true;return false});
+  if(mv)S.urlaub.sort(function(x,y){return x.date<y.date?-1:x.date>y.date?1:0})})();
 if(S.mopen===undefined)S.mopen=null;
 if(S.mode!=='mini')S.mode='haupt';
 var lastHtml='',pendingId=null,pendingU=false;
