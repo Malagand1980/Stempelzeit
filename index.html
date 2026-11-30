@@ -144,7 +144,7 @@ body.mini .haupt-only{display:none}
 <div class="dlg" id="dlg"><div class="box"><p id="dtx">Eintrag wirklich löschen?</p><div class="btns"><button id="no">Abbrechen</button><button id="yes">Löschen</button></div></div></div>
 <div class="dlg" id="edlg"><div class="box"><p id="etx">Eintrag bearbeiten</p><label>Datum<input id="ed" type="date"></label><div class="row" style="margin:10px 0"><label>Kommen<input id="ec" type="time"></label><label>Gehen<input id="eg" type="time"></label></div><p id="emsg"></p><div class="btns"><button id="eno">Abbrechen</button><button id="esv">Speichern</button></div></div></div>
 
-<div class="dlg" id="udlg"><div class="box"><p>Urlaub eintragen</p><div class="row" style="margin:10px 0"><label>Von<input id="uf" type="date"></label><label>Bis<input id="ut" type="date"></label></div><p class="hint" style="margin:0 0 10px">Jeder Werktag (Mo–Fr) wird mit den Vertragsstunden zum Stundenlohn plus Urlaubszuschlag vergütet. Feiertage bitte nachher einzeln löschen.</p><p id="umsg"></p><div class="btns"><button id="uno">Abbrechen</button><button id="usv">Speichern</button></div></div></div>
+<div class="dlg" id="udlg"><div class="box"><p>Urlaub eintragen</p><div class="row" style="margin:10px 0"><label>Von<input id="uf" type="date"></label><label>Bis<input id="ut" type="date"></label></div><p class="hint" style="margin:0 0 10px">Jeder Werktag (Mo–Fr) wird mit den Vertragsstunden zum Stundenlohn plus Urlaubszuschlag vergütet. Gesetzliche Feiertage in Baden-Württemberg werden automatisch ausgelassen.</p><p id="umsg"></p><div class="btns"><button id="uno">Abbrechen</button><button id="usv">Speichern</button></div></div></div>
 
 <script>
 var KEY='marcel-stempelzeit-v1';
@@ -153,7 +153,12 @@ try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(p&&p.set)
 // Minijob-Daten (werden bei alten Speicherständen ergänzt)
 if(!S.mdays)S.mdays=[];
 if(!S.urlaub)S.urlaub=[];
+// Artifact-Stand: Urlaub lag als u:1 in days, Zuschlag hieß vz -> übernehmen
+if(S.set.uz===undefined&&S.set.vz!==undefined)S.set.uz=S.set.vz;
 if(S.set.uz===undefined)S.set.uz=30;
+(function(){var have={},mv=false;S.urlaub.forEach(function(x){have[x.date]=1});
+  S.days=(S.days||[]).filter(function(x){if(!x.u)return true;if(!have[x.date]){S.urlaub.push({id:x.id,date:x.date});have[x.date]=1}mv=true;return false});
+  if(mv)S.urlaub.sort(function(x,y){return x.date<y.date?-1:x.date>y.date?1:0})})();
 if(S.mopen===undefined)S.mopen=null;
 if(S.mode!=='mini')S.mode='haupt';
 var lastHtml='',pendingId=null,pendingU=false;
@@ -168,6 +173,21 @@ function minOf(d){return d.getHours()*60+d.getMinutes()}
 function rK(m){var r=m%15,b=m-r;return r>=5?b+15:b}
 function kommen(d){return rK(minOf(d))}
 function pauseFor(span){return span>540?45:(span>360?30:0)}
+/* Gesetzliche Feiertage Baden-Württemberg; bewegliche aus dem Ostersonntag (Gauß/Meeus) */
+var FTC={};
+function feiertage(y){
+  if(FTC[y])return FTC[y];
+  var a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
+      h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
+      mo=Math.floor((h+l-7*m+114)/31),da=(h+l-7*m+114)%31+1,t={};
+  function fix(mm,dd,n){t[y+'-'+pad(mm)+'-'+pad(dd)]=n}
+  function os(off,n){t[dkey(new Date(y,mo-1,da+off))]=n}
+  fix(1,1,'Neujahr');fix(1,6,'Heilige Drei Könige');fix(5,1,'Tag der Arbeit');fix(10,3,'Tag der Deutschen Einheit');
+  fix(11,1,'Allerheiligen');fix(12,25,'1. Weihnachtstag');fix(12,26,'2. Weihnachtstag');
+  os(-2,'Karfreitag');os(1,'Ostermontag');os(39,'Christi Himmelfahrt');os(50,'Pfingstmontag');os(60,'Fronleichnam');
+  return FTC[y]=t;
+}
+function feiertag(k){return feiertage(+k.slice(0,4))[k]||''}
 function upay(){return (+S.set.ct||0)*(+S.set.wage||0)*(1+(+S.set.uz||0)/100)}
 function calc(c,g){
   var span=Math.max(0,g-c),pause=pauseFor(span),net=Math.max(0,span-pause);
@@ -365,13 +385,15 @@ document.getElementById('usv').onclick=function(){
   if(b<a){m.textContent='Das Bis-Datum liegt vor dem Von-Datum.';return}
   var pa=a.split('-'),pb=b.split('-'),d=new Date(+pa[0],+pa[1]-1,+pa[2]),e=new Date(+pb[0],+pb[1]-1,+pb[2]);
   if((e-d)/864e5>400){m.textContent='Zeitraum zu lang (max. 400 Tage).';return}
-  var n=0,have={};S.urlaub.forEach(function(x){have[x.date]=1});
+  var n=0,have={},ft=[];S.urlaub.forEach(function(x){have[x.date]=1});
   for(;d<=e;d.setDate(d.getDate()+1)){
     var w=d.getDay(),k=dkey(d);
-    if(w>=1&&w<=5&&!have[k]){S.urlaub.push({id:Date.now()+n,date:k});n++}
+    if(w<1||w>5)continue;
+    if(feiertag(k)){ft.push(pad(d.getDate())+'.'+pad(d.getMonth()+1)+'. '+feiertag(k));continue}
+    if(!have[k]){S.urlaub.push({id:Date.now()+n,date:k});n++}
   }
   S.urlaub.sort(function(x,y){return x.date<y.date?-1:x.date>y.date?1:0});
-  if(!n){m.textContent='Keine neuen Werktage im Zeitraum.';return}
+  if(!n){m.textContent='Keine neuen Werktage im Zeitraum'+(ft.length?' (Feiertag: '+ft.join(', ')+').':'.');return}
   document.getElementById('udlg').className='dlg';save();render();
 };
 var f={wage:'wage',ot:'ot',ct:'ct',uz:'uz'};
