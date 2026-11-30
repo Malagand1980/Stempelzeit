@@ -61,7 +61,7 @@ Diese Datei beschreibt den aktuellen Stand der App, damit in diesem Projekt dire
 - Vergütung pro Tag: 7,5 Std. × Stundenlohn × (1 + Urlaubszuschlag) = 7,5 × 25 € × 1,30 = **243,75 €**.
 - Urlaubstage zählen zum Monatsbrutto, aber **nicht** zu „Stunden (Monat)“.
 - Urlaubseinträge haben kein ✎, nur ✕.
-- Feiertage werden noch nicht berücksichtigt.
+- Gesetzliche Feiertage in Baden-Württemberg (Neujahr, Heilige Drei Könige, Karfreitag, Ostermontag, 1. Mai, Christi Himmelfahrt, Pfingstmontag, Fronleichnam, 3. Oktober, Allerheiligen, 1. und 2. Weihnachtstag) werden beim Eintragen ausgelassen. Bewegliche Feiertage werden aus dem Ostersonntag berechnet.
 
 ## Countdown
 
@@ -94,6 +94,5 @@ Diese Datei beschreibt den aktuellen Stand der App, damit in diesem Projekt dire
 ## Mögliche nächste Schritte
 
 - Export und Import der Einträge als Sicherung.
-- Feiertage beim Urlaub auslassen.
 - Betrag pro Eintrag auf ganze Cent runden.
 - Urlaubsstunden optional in „Stunden (Monat)“ mitzählen.
