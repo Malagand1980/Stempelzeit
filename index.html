@@ -129,7 +129,7 @@ body.mini .haupt-only{display:none}
   <div id="list"></div>
   <button id="add" style="margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(56,232,255,.12);color:var(--cy);border:1px solid var(--ln)">+ Eintrag hinzufügen</button>
   <button class="haupt-only" id="uadd" style="margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(139,92,255,.15);color:#c4b0ff;border:1px solid var(--ln)">🌴 Urlaub eintragen</button>
-  <div class="mini-only">
+  <div>
     <button id="xp">Nach Excel exportieren</button>
     <p id="xmsg"></p>
   </div>
@@ -313,6 +313,7 @@ document.getElementById('out').onclick=function(){
     var r=calc(c,g);
     S.days.push({id:Date.now(),date:dkey(od),c:c,g:g,net:r.net,pay:r.pay});
     S.open=null;save();render();
+    exportHaupt(true);
   }
 };
 document.getElementById('list').onclick=function(e){
@@ -403,25 +404,37 @@ Object.keys(f).forEach(function(k){
 });
 
 /* ---------- Export für Excel ----------
-   Datei: Minijob_JJJJMMTT-HHMMSS.csv
-   Spalten: ID;Datum;Kommen;Gehen;Pausenabzug (Min.)
-   Das Excel-Makro übernimmt sie beim Öffnen ins passende Monatsblatt. */
+   Minijob:  Minijob_JJJJMMTT-HHMMSS.csv   Spalten: ID;Datum;Kommen;Gehen;Pausenabzug (Min.)
+   Hauptjob: Hauptjob_JJJJMMTT-HHMMSS.csv  Spalten: ID;Datum;Kommen;Gehen;Art (Arbeit/Urlaub)
+   Die Excel-Makros übernehmen sie beim Öffnen ins passende Monatsblatt. */
 var DL=null;try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(function(d){DL=d}).catch(function(){})}catch(e){}
+function csvDatum(k){var d=k.split('-');return d[2]+'.'+d[1]+'.'+d[0]}
 function exportMini(nachGehen){
-  var msg=document.getElementById('xmsg');
-  if(!S.mdays.length){msg.textContent='Keine Minijob-Einträge vorhanden.';return}
+  if(!S.mdays.length){document.getElementById('xmsg').textContent='Keine Minijob-Einträge vorhanden.';return}
   var zeilen=['ID;Datum;Kommen;Gehen;Pausenabzug'];
   S.mdays.forEach(function(x){
-    var d=x.date.split('-'),i=miniInfo(x);
-    zeilen.push(x.id+';'+d[2]+'.'+d[1]+'.'+d[0]+';'+hm(x.c)+';'+hm(x.g%1440)+';'+i.abzug);
+    var i=miniInfo(x);
+    zeilen.push(x.id+';'+csvDatum(x.date)+';'+hm(x.c)+';'+hm(x.g%1440)+';'+i.abzug);
   });
-  var n=new Date(),name='Minijob_'+n.getFullYear()+pad(n.getMonth()+1)+pad(n.getDate())+'-'+pad(n.getHours())+pad(n.getMinutes())+pad(n.getSeconds())+'.csv';
-  var blob=new Blob(['﻿'+zeilen.join('\r\n')],{type:'text/csv'});
+  csvSpeichern('Minijob',zeilen,nachGehen);
+}
+function exportHaupt(nachGehen){
+  if(!S.days.length&&!S.urlaub.length){document.getElementById('xmsg').textContent='Keine Hauptjob-Einträge vorhanden.';return}
+  var zeilen=['ID;Datum;Kommen;Gehen;Art'];
+  S.days.forEach(function(x){zeilen.push(x.id+';'+csvDatum(x.date)+';'+hm(x.c)+';'+hm(x.g%1440)+';Arbeit')});
+  S.urlaub.forEach(function(x){zeilen.push(x.id+';'+csvDatum(x.date)+';;;Urlaub')});
+  csvSpeichern('Hauptjob',zeilen,nachGehen);
+}
+function csvSpeichern(art,zeilen,nachGehen){
+  var msg=document.getElementById('xmsg');
+  var n=new Date(),name=art+'_'+n.getFullYear()+pad(n.getMonth()+1)+pad(n.getDate())+'-'+pad(n.getHours())+pad(n.getMinutes())+pad(n.getSeconds())+'.csv';
+  var blob=new Blob(['\ufeff'+zeilen.join('\r\n')],{type:'text/csv'});
+  var abbr=nachGehen?'Export abgebrochen – über „Nach Excel exportieren“ nachholen.':'Export abgebrochen.';
   // Im Claude-Artifact sind Downloads nur über die downloads-Fähigkeit erlaubt
-  if(DL){DL.save({filename:name,data:blob}).then(function(){msg.textContent='Exportiert: '+name}).catch(function(e){msg.textContent=(e&&e.code==='host_unavailable')?'Speichern geht hier nicht – App im Browser öffnen.':(nachGehen?'Export abgebrochen – über „Nach Excel exportieren“ nachholen.':'Export abgebrochen.')});return}
+  if(DL){DL.save({filename:name,data:blob}).then(function(){msg.textContent='Exportiert: '+name}).catch(function(e){msg.textContent=(e&&e.code==='host_unavailable')?'Speichern geht hier nicht – App im Browser öffnen.':abbr});return}
   var file=null;try{file=new File([blob],name,{type:'text/csv'})}catch(e){}
   if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
-    navigator.share({files:[file],title:name}).then(function(){msg.textContent='Exportiert: '+name}).catch(function(){msg.textContent=nachGehen?'Export abgebrochen – über „Nach Excel exportieren“ nachholen.':'Export abgebrochen.'});
+    navigator.share({files:[file],title:name}).then(function(){msg.textContent='Exportiert: '+name}).catch(function(){msg.textContent=abbr});
   }else{
     var url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
@@ -429,7 +442,7 @@ function exportMini(nachGehen){
     msg.textContent='Heruntergeladen: '+name;
   }
 }
-document.getElementById('xp').onclick=function(){exportMini(false)};
+document.getElementById('xp').onclick=function(){if(isMini())exportMini(false);else exportHaupt(false)};
 
 render();setInterval(render,1000);
 </script>
