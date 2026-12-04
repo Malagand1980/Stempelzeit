@@ -287,7 +287,7 @@ function render(){
   var other=mini?S.open:S.mopen;
   document.getElementById('other').textContent=autoMsg||(other?('Achtung: Im '+(mini?'Hauptjob':'Minijob')+' bist du noch eingestempelt.'):'');
 
-  document.getElementById('xpfad').innerHTML='Speichern in Google Drive unter:<br><b>Meine Ablage › Claude-Ablage › Stempelzeit › '+(mini?'Minijob':'Hauptjob')+'</b>';
+  document.getElementById('xpfad').textContent='Datei in den Ordner deiner Excel-Tabelle legen.';
   document.getElementById('mlohn').textContent='Stundenlohn wie im Hauptjob: '+eur(+S.set.wage||0)+' (änderbar im Hauptjob-Modus).';
   document.getElementById('in').disabled=!!o;
   document.getElementById('out').disabled=!o;
