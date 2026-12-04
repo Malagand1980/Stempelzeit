@@ -42,6 +42,10 @@ So richtest du sie ein:
 
 Von Hand starten geht auch: Entwicklertools → Makros → `HauptjobImportieren` bzw. `MinijobImportieren`. Findet das Makro keine Dateien, fragt es nach dem Ordner.
 
+## Kein Excel? Google Sheets geht auch
+
+Im Ordner [`google-sheets`](google-sheets) liegen dieselben Tabellen für Google Sheets (kostenlos im Browser) mit einem Import-Skript statt dem Excel-Makro. Wie man sie einrichtet, steht in der [Anleitung für Google Sheets](google-sheets/ANLEITUNG-GOOGLE-SHEETS.md).
+
 ## Für Bastler
 
 Die Vorlagen werden mit Python (openpyxl) erzeugt:

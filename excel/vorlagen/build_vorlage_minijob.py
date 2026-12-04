@@ -14,7 +14,9 @@ from openpyxl.workbook.defined_name import DefinedName
 from openpyxl.comments import Comment
 from openpyxl.drawing.image import Image as XLImage
 
-OUT = sys.argv[1]
+ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
+OUT = ARGS[0]
+GOOGLE = '--google' in sys.argv   # Variante für Google Sheets (Import per Apps Script statt VBA-Makro)
 FIRMA = None   # trägt jeder selbst auf dem Blatt „Info“ ein
 LOGO = None
 if LOGO:
@@ -234,6 +236,16 @@ lines = [
  ('• Fehlt ein Monatsblatt, legt das Makro es automatisch an (Kopie des letzten Monats) und ergänzt die Übersicht.', None),
  ('• Einmalig einrichten: Alt+F11 → Datei → Datei importieren → modMinijobImport.bas wählen. Dann die Mappe als „Excel-Arbeitsmappe mit Makros (*.xlsm)“ speichern.', None),
 ]
+if GOOGLE:
+    k = [t for t, _ in lines].index('Import aus der Stempelzeit-App')
+    ende = next((j for j in range(k+1, len(lines)) if lines[j][0] == ''), len(lines))
+    lines[k+1:ende] = [
+     ('• Die App speichert über „Nach Excel exportieren“ (Minijob) eine Datei Minijob_….csv.', None),
+     ('• Hier in Google Sheets oben im Menü „Zeiten importieren“ → „CSV-Datei importieren …“ wählen und die Datei aussuchen (oder ihren Inhalt einfügen).', None),
+     ('• Jeder Eintrag hat eine App-ID (versteckte Spalte). Dadurch kommt nichts doppelt; geänderte Zeiten werden aktualisiert.', None),
+     ('• Fehlt ein Monatsblatt, legt das Skript es automatisch an (Kopie des letzten Monats) und ergänzt die Übersicht.', None),
+     ('• Einmalig einrichten: Erweiterungen → Apps Script → den Inhalt von Stempelzeit.gs einfügen und speichern. Anleitung: google-sheets/ANLEITUNG-GOOGLE-SHEETS.md im Stempelzeit-Projekt.', None),
+    ]
 for i, (t, f) in enumerate(lines, start=1):
     c = info.cell(i, 2, t); c.font = f or font(11); c.alignment = Alignment(wrap_text=True, vertical='top')
 i += 2
