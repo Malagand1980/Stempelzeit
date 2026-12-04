@@ -35,7 +35,15 @@ Public Sub HauptjobImportieren(Optional ByVal still As Boolean = False)
         End If
     Next ordner
 
-    If Not gefunden Then
+    ' zusätzlich: Ordner dieser Excel-Datei und dessen Unterordner "Hauptjob"
+    ' (für alle, die die Vorlage ohne Google-Drive-Laufwerk K: nutzen)
+    If ThisWorkbook.Path <> "" Then
+        For Each ordner In Array(ThisWorkbook.Path, ThisWorkbook.Path & "\Hauptjob")
+            If OrdnerDa(CStr(ordner)) Then DateienAusOrdner CStr(ordner), liste
+        Next ordner
+    End If
+
+    If Not gefunden And liste.Count = 0 Then
         If still Then Exit Sub
         With Application.FileDialog(msoFileDialogFolderPicker)
             .Title = "Ordner mit den Hauptjob-Exporten wählen"
@@ -85,7 +93,9 @@ Private Sub DateienAusOrdner(ByVal ordner As String, ByRef liste As Collection)
     If Right(ordner, 1) <> "\" Then ordner = ordner & "\"
     datei = Dir(ordner & "Hauptjob_*.csv")
     Do While datei <> ""
-        liste.Add ordner & datei
+        On Error Resume Next            ' doppelte Pfade (gleicher Ordner zweimal) überspringen
+        liste.Add ordner & datei, LCase(ordner & datei)
+        On Error GoTo 0
         datei = Dir()
     Loop
 End Sub

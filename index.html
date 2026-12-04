@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#070b16">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png"> 
-<title>Marcel’s Stempelzeit</title>
+<title>Stempelzeit © Marcel Diez</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap">
@@ -83,6 +83,7 @@ input:focus{outline:0;border-color:var(--cy);box-shadow:0 0 12px rgba(56,232,255
 .hint{font-size:12px;color:var(--mu);margin:8px 0 0}
 .tag{display:inline-block;font-size:11px;color:var(--am);border:1px solid rgba(255,180,61,.5);border-radius:6px;padding:0 5px;margin-left:6px;font-family:system-ui,sans-serif}
 #xp{margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(255,180,61,.14);color:var(--am);border:1px solid rgba(255,180,61,.45)}
+.copy{text-align:left;font-size:11px;letter-spacing:.08em;color:var(--mu);margin:0 0 6px}
 #xpfad{text-align:center;margin:4px 0 0}#xpfad b{color:var(--tx);font-weight:600}
 #xmsg{font-size:12px;color:var(--mu);margin:6px 0 0;text-align:center;min-height:16px}
 .mini-only{display:none}
@@ -91,7 +92,8 @@ body.mini .haupt-only{display:none}
 </style>
 </head>
 <body>
-<h1>Marcel’s Stempelzeit</h1>
+<h1>Stempelzeit</h1>
+<div class="copy">© Marcel Diez</div>
 <div id="clk">00:00:00</div>
 
 <div class="seg">
@@ -285,7 +287,7 @@ function render(){
   var other=mini?S.open:S.mopen;
   document.getElementById('other').textContent=autoMsg||(other?('Achtung: Im '+(mini?'Hauptjob':'Minijob')+' bist du noch eingestempelt.'):'');
 
-  document.getElementById('xpfad').innerHTML='Speichern in Google Drive unter:<br><b>Meine Ablage › Claude-Ablage › Stempelzeit › '+(mini?'Minijob':'Hauptjob')+'</b>';
+  document.getElementById('xpfad').textContent='Datei in den Ordner deiner Excel-Tabelle legen.';
   document.getElementById('mlohn').textContent='Stundenlohn wie im Hauptjob: '+eur(+S.set.wage||0)+' (änderbar im Hauptjob-Modus).';
   document.getElementById('in').disabled=!!o;
   document.getElementById('out').disabled=!o;
