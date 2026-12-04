@@ -71,7 +71,7 @@ def month_sheet(y, m, prev):
     lab = {'C3':'Stundenlohn','D3':'Überstd.-Zuschlag','E3':'Vertrag Std./Tag','F3':'Urlaubszuschlag','G3':'Feiertage (Mo–Fr)','H3':'Feiertags-vergütung','J3':'Brutto Monat'}
     for c,t in lab.items():
         ws[c] = t; ws[c].font = font(10, col='595959'); ws[c].alignment = Alignment(horizontal='center', wrap_text=True)
-    vals = {'C4':(25,EUR),'D4':(0.25,PCT),'E4':(7.5,HRS),'F4':(0.30,PCT)}
+    vals = {'C4':(None,EUR),'D4':(0.25,PCT),'E4':(7.5,HRS),'F4':(0.30,PCT)}
     for c,(v,fmt) in vals.items():
         cell = ws[c]
         if prev is None:

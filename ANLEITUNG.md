@@ -24,7 +24,7 @@ Im Ordner [`excel/vorlagen`](excel/vorlagen) liegen zwei leere Tabellen ohne Ein
 | Datei | wofür |
 |---|---|
 | `Hauptjob Zeiterfassung (Vorlage).xlsx` | Monatsblätter Januar 2026 bis Dezember 2027, Urlaub, Überstunden, Feiertage, Jahresübersicht |
-| `Minijob Zeiterfassung (Vorlage).xlsx` | Monatsblätter Januar 2026 bis Dezember 2027, Minijob-Grenze (2026: 603 €, 2027: 633 €), Übertrag in den Folgemonat |
+| `Minijob Zeiterfassung (Vorlage).xlsx` | Monatsblätter Januar 2026 bis Dezember 2027, Stundenlohn und Minijob-Grenze frei eintragbar, Übertrag in den Folgemonat |
 
 So richtest du sie ein:
 

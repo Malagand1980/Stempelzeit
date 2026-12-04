@@ -1,8 +1,8 @@
 """Baut die LEERE Minijob-Vorlage zum Weitergeben (ohne Namen, Firma, Logo und Einträge).
 
 Aufruf: python build_vorlage_minijob.py "Minijob Zeiterfassung (Vorlage).xlsx"
-Monate Januar 2026 bis Dezember 2027 mit Mindestlohn und Minijob-Grenze des jeweiligen
-Jahres (2026: 13,90 € / 603 €, 2027: 14,60 € / 633 €). Jeder kann die Werte überschreiben.
+Monate Januar 2026 bis Dezember 2027. Stundenlohn und Minijob-Grenze sind NICHT vorbelegt:
+jeder trägt im ersten Monat seine eigenen Werte ein, alle späteren Monate übernehmen sie.
 """
 import sys, re, datetime as dt
 import openpyxl
@@ -36,13 +36,11 @@ HRS = '#,##0.00;[Red]-#,##0.00'
 HRS0 = '#,##0.00;[Red]-#,##0.00;""'
 
 # ---------------------------------------------------------------- Monate
-JAHRESWERTE = {2026: (13.90, 603), 2027: (14.60, 633)}   # Mindestlohn, Minijob-Grenze
 months = []
 for y in (2026, 2027):
-    lohn, grenze = JAHRESWERTE[y]
     for mo in range(1, 13):
-        months.append(dict(date=dt.datetime(y, mo, 1), name=f'{MN[mo-1]} {y}', lohn=lohn, grenze=grenze,
-                           soll='=ROUND(D4/C4,2)', bezahlt='=E4',
+        months.append(dict(date=dt.datetime(y, mo, 1), name=f'{MN[mo-1]} {y}', lohn=None, grenze=None,
+                           soll='=IFERROR(ROUND(D4/C4,2),0)', bezahlt='=E4',
                            exp_old='=IF(F4<=0,(D6*C4),IF(G4>=D4,D4,(C6*C4)+(F4)))',
                            akt_old='=C6*C4', rows=[]))
 
@@ -74,8 +72,7 @@ def month_sheet(m, prev):
     ws.row_dimensions[3].height = 30
     for c, key, fmt in (('C4','lohn',EUR), ('D4','grenze',EUR), ('E4','soll',HRS)):
         cell = ws[c]
-        neues_jahr = key == 'soll' and m['date'].month == 1   # Sollstunden zum Jahreswechsel neu rechnen
-        if prev is not None and prev[key] == m[key] and not neues_jahr:
+        if prev is not None:                                   # alle Monate nach dem ersten übernehmen vom Vormonat
             cell.value = f"='{prev['name']}'!{c}"; cell.font = font(14, col=CARRY)
         else:
             cell.value = m[key]; cell.font = font(14, col=BLUE)
@@ -217,8 +214,8 @@ lines = [
  ('• Pro Monat ein Blatt („Januar 2026“ …), gleich aufgebaut wie die Hauptjob-Tabelle.', None),
  ('• Blau = Eingabe: Datum, Kommen, Gehen, Pause (Minuten, meist leer) und Tätigkeit. Alles andere rechnet von selbst.', None),
  ('• Gehen vor Kommen = über Mitternacht, Gehen zählt als nächster Tag.', None),
- ('• Zuerst im Blatt „Januar 2026“ die gelben Felder prüfen: Stundenlohn (vorbelegt: Mindestlohn), Minijob-Grenze und Sollstunden (vorbelegt: Grenze ÷ Stundenlohn). Unten auf diesem Blatt Name und Firma eintragen.', None),
- ('• Grüne Werte oben (Stundenlohn, Minijob-Grenze, Sollstunden) kommen vom Vormonat. Bei einer Änderung im betreffenden Monat überschreiben. Ab Januar 2027 sind Mindestlohn 14,60 € und Grenze 633 € schon eingetragen.', None),
+ ('• Zuerst im Blatt „Januar 2026“ (bzw. im ersten Monat, den du nutzt) die gelben Felder ausfüllen: deinen Stundenlohn und deine Minijob-Grenze (den Betrag, den du im Monat höchstens verdienen willst bzw. darfst). Die Sollstunden rechnen sich daraus (Grenze ÷ Stundenlohn), du kannst sie aber überschreiben. Unten auf diesem Blatt Name und Firma eintragen.', None),
+ ('• Grüne Werte oben (Stundenlohn, Minijob-Grenze, Sollstunden) kommen vom Vormonat. Bei einer Änderung im betreffenden Monat überschreiben.', None),
  ('', None),
  ('Verdienst', font(13, True, NAVY)),
  ('• Verdienst aktueller Monat = Arbeitsstunden × Stundenlohn.', None),
