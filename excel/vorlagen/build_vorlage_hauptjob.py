@@ -11,7 +11,9 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.workbook.defined_name import DefinedName
 from openpyxl.comments import Comment
 
-OUT = sys.argv[1]
+ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
+OUT = ARGS[0]
+GOOGLE = '--google' in sys.argv   # Variante für Google Sheets (Import per Apps Script statt VBA-Makro)
 FIRMA = None   # trägt jeder selbst auf dem Blatt „Info“ ein
 LOGO = None
 from openpyxl.drawing.image import Image as XLImage
@@ -69,7 +71,7 @@ def month_sheet(y, m, prev):
     lab = {'C3':'Stundenlohn','D3':'Überstd.-Zuschlag','E3':'Vertrag Std./Tag','F3':'Urlaubszuschlag','G3':'Feiertage (Mo–Fr)','H3':'Feiertags-vergütung','J3':'Brutto Monat'}
     for c,t in lab.items():
         ws[c] = t; ws[c].font = font(10, col='595959'); ws[c].alignment = Alignment(horizontal='center', wrap_text=True)
-    vals = {'C4':(25,EUR),'D4':(0.25,PCT),'E4':(7.5,HRS),'F4':(0.30,PCT)}
+    vals = {'C4':(None,EUR),'D4':(0.25,PCT),'E4':(7.5,HRS),'F4':(0.30,PCT)}
     for c,(v,fmt) in vals.items():
         cell = ws[c]
         if prev is None:
@@ -268,6 +270,16 @@ lines = [
  ('Geprüftes Beispiel', font(13, True, NAVY)),
  ('• Mit 25 € Stundenlohn, 25 % Zuschlag, 7,5 Std. Vertrag: Kommen 05:15, Gehen 17:00 → Anwesenheit 11,75 Std., Pause 0,75 Std., netto 11,00 Std. → 7,5 × 25 € + 3,5 × 31,25 € = 296,88 €.', None),
 ]
+if GOOGLE:
+    k = [t for t, _ in lines].index('Import aus der Stempelzeit-App')
+    ende = next((j for j in range(k+1, len(lines)) if lines[j][0] == ''), len(lines))
+    lines[k+1:ende] = [
+     ('• Die App speichert über „Nach Excel exportieren“ eine Datei Hauptjob_….csv.', None),
+     ('• Hier in Google Sheets oben im Menü „Zeiten importieren“ → „CSV-Datei importieren …“ wählen und die Datei aussuchen (oder ihren Inhalt einfügen).', None),
+     ('• Jeder Eintrag hat eine App-ID (versteckte Spalte). Dadurch kommt nichts doppelt; geänderte Zeiten werden aktualisiert.', None),
+     ('• Fehlt ein Monatsblatt, legt das Skript es automatisch an (Kopie des letzten Monats) und ergänzt die Übersicht.', None),
+     ('• Einmalig einrichten: Erweiterungen → Apps Script → den Inhalt von Stempelzeit.gs einfügen und speichern. Anleitung: google-sheets/ANLEITUNG-GOOGLE-SHEETS.md im Stempelzeit-Projekt.', None),
+    ]
 for i,(t,f) in enumerate(lines, start=1):
     c = info.cell(i, 2, t); c.font = f or font(11); c.alignment = Alignment(wrap_text=True, vertical='top')
 i += 2

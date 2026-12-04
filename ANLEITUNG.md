@@ -24,7 +24,7 @@ Im Ordner [`excel/vorlagen`](excel/vorlagen) liegen zwei leere Tabellen ohne Ein
 | Datei | wofür |
 |---|---|
 | `Hauptjob Zeiterfassung (Vorlage).xlsx` | Monatsblätter Januar 2026 bis Dezember 2027, Urlaub, Überstunden, Feiertage, Jahresübersicht |
-| `Minijob Zeiterfassung (Vorlage).xlsx` | Monatsblätter Januar 2026 bis Dezember 2027, Minijob-Grenze (2026: 603 €, 2027: 633 €), Übertrag in den Folgemonat |
+| `Minijob Zeiterfassung (Vorlage).xlsx` | Monatsblätter Januar 2026 bis Dezember 2027, Stundenlohn und Minijob-Grenze frei eintragbar, Übertrag in den Folgemonat |
 
 So richtest du sie ein:
 
@@ -41,6 +41,10 @@ So richtest du sie ein:
 3. Die .xlsm öffnen. Das Makro übernimmt alle Einträge, legt fehlende Monatsblätter selbst an und verschiebt die CSV-Dateien in den Unterordner `importiert`. Doppelt wird nichts eingetragen.
 
 Von Hand starten geht auch: Entwicklertools → Makros → `HauptjobImportieren` bzw. `MinijobImportieren`. Findet das Makro keine Dateien, fragt es nach dem Ordner.
+
+## Kein Excel? Google Sheets geht auch
+
+Im Ordner [`google-sheets`](google-sheets) liegen dieselben Tabellen für Google Sheets (kostenlos im Browser) mit einem Import-Skript statt dem Excel-Makro. Wie man sie einrichtet, steht in der [Anleitung für Google Sheets](google-sheets/ANLEITUNG-GOOGLE-SHEETS.md).
 
 ## Für Bastler
 
