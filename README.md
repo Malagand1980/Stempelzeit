@@ -1,6 +1,6 @@
 > **Du willst die App selbst nutzen?** Anleitung zum Herunterladen, zu den leeren Excel-Vorlagen und zum Import: [ANLEITUNG.md](ANLEITUNG.md)
 
-# Projekt: Marcel’s Stempelzeit
+# Projekt: Stempelzeit © Marcel Diez
 
 Diese Datei beschreibt den aktuellen Stand der App, damit in diesem Projekt direkt weitergearbeitet werden kann. Der vollständige Quellcode liegt als zweite Datei bei: `stempelzeit.html`.
 
