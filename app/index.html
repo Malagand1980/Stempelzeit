@@ -141,7 +141,8 @@ body.mini .haupt-only{display:none}
   <div class="mini-only">
     <label style="font-size:13px;color:var(--mu)">Stundenlohn Minijob (€)<input id="mw" type="number" inputmode="decimal" step="0.01"></label>
     <p class="hint" id="mlohn"></p>
-    <p class="hint">Pause: Arbeitest du am selben Tag in beiden Jobs, zählt die Anwesenheit zusammen. Was an Pause noch fehlt, wird beim Minijob abgezogen.</p>
+    <label class="feld">Pause im Minijob abziehen?<select id="mp"><option value="0">Nein, die volle Zeit zählt</option><option value="1">Ja, zusammen mit dem Hauptjob gerechnet</option></select></label>
+    <p class="hint" id="mph"></p>
   </div>
 </div>
 
@@ -202,7 +203,7 @@ body.mini .haupt-only{display:none}
 <script>
 // Eigener Schlüssel: liegt auf derselben Adresse wie die private Fassung und darf deren Daten nie berühren
 var KEY='stempelzeit-app-v1';
-var S={open:null,days:[],set:{wage:0,mw:0,ot:25,ct:7.5,uz:30,land:'',rd:'v',p6:30,p9:45}};
+var S={open:null,days:[],set:{wage:0,mw:0,ot:25,ct:7.5,uz:30,land:'',rd:'v',p6:30,p9:45,mp:0}};
 try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(p&&p.set){S=p}}}catch(e){}
 if(!S.mdays)S.mdays=[];
 if(!S.urlaub)S.urlaub=[];
@@ -210,6 +211,7 @@ if(!S.krank)S.krank=[];
 // Frühere Einstellungen: S.hist['JJJJ-MM-TT'] = Werte, die für alle Tage VOR diesem Datum galten
 if(!S.hist)S.hist={};
 if(S.set.p6===undefined){S.set.land='';S.set.rd='v';S.set.p6=30;S.set.p9=45}
+if(S.set.mp===undefined)S.set.mp=1;   // vor dieser Auswahl wurde die Pause im Minijob immer abgezogen
 if(S.mopen===undefined)S.mopen=null;
 if(S.mode!=='mini')S.mode='haupt';
 var lastHtml='',pendingId=null,pendingU='';   // pendingU: 'urlaub', 'krank' oder '' (Stempeleintrag)
@@ -295,14 +297,15 @@ function hauptAmTag(date,live){
 }
 // Pausenabzug für alle Minijob-Einträge eines Tages:
 // Gesamtanwesenheit (Haupt + Mini) bestimmt die Pause, abzüglich der Pause, die schon im Hauptjob abgezogen wurde.
+// Mit set.mp=0 (z. B. Minijob bei einer anderen Firma) wird nichts abgezogen.
 function miniTag(date,extra){
   var h=hauptAmTag(date),liste=S.mdays.filter(function(x){return x.date===date});
   if(extra)liste=liste.concat([extra]);
   liste.sort(function(a,b){return a.c-b.c});
-  var span=h.span,schon=h.pause,res={};
+  var span=h.span,schon=h.pause,res={},ab=werte(setAm(date)).mp;
   liste.forEach(function(x){
     var s=Math.max(0,x.g-x.c);span+=s;
-    var abzug=Math.min(s,Math.max(0,pauseFor(span,date)-schon));schon+=abzug;
+    var abzug=!ab?0:Math.min(s,Math.max(0,pauseFor(span,date)-schon));schon+=abzug;
     var net=s-abzug;
     res[x.id]={span:s,abzug:abzug,net:net,pay:net/60*mlohn(date)};
   });
@@ -327,7 +330,7 @@ var lastHist='';
 function histZeigen(){
   var t=Object.keys(S.hist).sort().reverse().map(function(k){
     var e=werte(S.hist[k]);
-    return '<div class="it"><div>Bis '+tagVor(k)+': '+eur(e.wage)+'<small>'+zahlDe(e.ct)+' Std. · Überstunden +'+zahlDe(e.ot)+' % · Urlaub +'+zahlDe(e.uz)+' %'+(e.mw?' · Minijob '+eur(e.mw):'')+(e.p6!==S.set.p6||e.p9!==S.set.p9?' · Pause '+e.p6+'/'+e.p9+' Min.':'')+'</small></div><span><button class="x" data-h="'+k+'" aria-label="Löschen">✕</button></span></div>';
+    return '<div class="it"><div>Bis '+tagVor(k)+': '+eur(e.wage)+'<small>'+zahlDe(e.ct)+' Std. · Überstunden +'+zahlDe(e.ot)+' % · Urlaub +'+zahlDe(e.uz)+' %'+(e.mw?' · Minijob '+eur(e.mw):'')+(e.p6!==S.set.p6||e.p9!==S.set.p9?' · Pause '+e.p6+'/'+e.p9+' Min.':'')+(e.mp!==S.set.mp?' · Pause im Minijob '+(e.mp?'abgezogen':'nicht abgezogen'):'')+'</small></div><span><button class="x" data-h="'+k+'" aria-label="Löschen">✕</button></span></div>';
   }).join('');
   if(t!==lastHist){document.getElementById('hist').innerHTML=t;lastHist=t}
 }
@@ -377,6 +380,7 @@ function render(){
   document.getElementById('other').textContent=autoMsg||(other?('Achtung: Im '+(mini?'Hauptjob':'Minijob')+' bist du noch eingestempelt.'):'');
 
   document.getElementById('mlohn').textContent=+S.set.mw?'':+S.set.wage?'Leer: Es gilt der Stundenlohn vom Hauptjob ('+eur(+S.set.wage)+').':'Bitte trag deinen Stundenlohn ein, sonst rechnet die App mit 0 €.';
+  document.getElementById('mph').textContent=(S.set.mp?'Arbeitest du am selben Tag in beiden Jobs, zählt die Anwesenheit zusammen. Was an Pause noch fehlt, wird beim Minijob abgezogen.':'Es wird nichts abgezogen, auch wenn du am selben Tag schon im Hauptjob warst. Machst du im Minijob doch Pause, stemple Gehen und danach wieder Kommen.')+' Eine Änderung gilt ab heute.';
   document.getElementById('zumini').textContent=+S.set.mw?'Stundenlohn Minijob: '+eur(+S.set.mw):'Anderer Stundenlohn im Minijob?';
   document.getElementById('erst').textContent=+S.set.wage?'':'Bitte trag zuerst deinen Stundenlohn ein und prüfe die anderen Werte.';
   document.getElementById('rdh').textContent=S.set.rd==='m'?'Jede Minute zählt, es wird nichts gerundet.':'Kommen: bis 4 Minuten nach der Viertelstunde abgerundet, danach aufgerundet. Gehen: ab 4 Minuten vor der nächsten Viertelstunde aufgerundet, sonst abgerundet.';
@@ -538,13 +542,19 @@ document.getElementById('usv').onclick=function(){
   document.getElementById('udlg').className='dlg';save();render();
 };
 var f={wage:'wage',ot:'ot',ct:'ct',uz:'uz',mw:'mw',p6:'p6',p9:'p9'},erstLohn=false;
-function felderZeigen(){Object.keys(f).forEach(function(k){document.getElementById(f[k]).value=S.set[k]||(k==='wage'||k==='mw'?'':0)});document.getElementById('land').value=S.set.land;document.getElementById('rd').value=S.set.rd}
+function felderZeigen(){Object.keys(f).forEach(function(k){document.getElementById(f[k]).value=S.set[k]||(k==='wage'||k==='mw'?'':0)});document.getElementById('land').value=S.set.land;document.getElementById('rd').value=S.set.rd;document.getElementById('mp').value=S.set.mp}
 function ftText(){return landName()?'Gesetzliche Feiertage ('+landName()+')':'Bundesweite Feiertage'}
 (function(){
   var l=document.getElementById('land');
   l.innerHTML='<option value="">Bitte wählen (sonst nur bundesweite Feiertage)</option>'+Object.keys(LAND).map(function(k){return '<option value="'+k+'">'+LAND[k][0]+'</option>'}).join('');
   document.getElementById('regeln').open=!S.set.land;
   ['land','rd'].forEach(function(k){document.getElementById(k).onchange=function(){S.set[k]=this.value;save();render()}});
+  document.getElementById('mp').onchange=function(){
+    var h=dkey(new Date()),v=+this.value;
+    // Noch kein Minijob-Tag vor heute: gilt auch für Tage, die man nachträgt
+    if(S.mdays.some(function(x){return x.date<h}))lohnMerken();else Object.keys(S.hist).forEach(function(k){S.hist[k].mp=v});
+    S.set.mp=v;lohnAufraeumen();save();render();
+  };
 })();
 felderZeigen();
 Object.keys(f).forEach(function(k){
@@ -563,7 +573,7 @@ Object.keys(f).forEach(function(k){
 });
 /* Änderungen gelten ab heute. Der Stand davor wird einmal pro Tag festgehalten (beim ersten Tastendruck),
    aber nur, wenn es schon Einträge vor heute gibt: sonst ist es die Ersteinrichtung. */
-function werte(e){return {wage:+e.wage||0,ot:+e.ot||0,ct:+e.ct||0,uz:+e.uz||0,mw:+e.mw||0,p6:e.p6===undefined?30:+e.p6||0,p9:e.p9===undefined?45:+e.p9||0}}
+function werte(e){return {wage:+e.wage||0,ot:+e.ot||0,ct:+e.ct||0,uz:+e.uz||0,mw:+e.mw||0,p6:e.p6===undefined?30:+e.p6||0,p9:e.p9===undefined?45:+e.p9||0,mp:e.mp===undefined?1:+e.mp?1:0}}
 function canon(o){return JSON.stringify(o)}
 function lohnMerken(){
   var h=dkey(new Date());

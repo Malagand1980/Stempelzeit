@@ -104,9 +104,19 @@ const sync=async(p,t)=>{await p.waitForTimeout(1700);await ruhe(p);const s=await
  await p.click('#ot');await p.click('#wage');await p.keyboard.press('Control+A');await p.keyboard.type('22');await sync(p,/✓/);
  const heute=await p.evaluate(()=>monthLabel(realMonth()));assert.equal(kopf('Hauptjob',heute)[0],22);assert.equal(kopf('Hauptjob','Januar 2026')[0],20);console.log('ok 5',heute);
  // 6 Minijob mit eigenem Lohn, Kommen/Gehen
- await p.click('#mh-mini');await p.click('#mw');await p.keyboard.type('14');await p.click('#in');await p.click('#out');await sync(p,/✓/);
+ await p.click('#mh-mini');await p.click('#mw');await p.keyboard.type('14');
+ assert.equal(await p.inputValue('#mp'),'0');await p.selectOption('#mp','1');await p.click('#in');await p.click('#out');await sync(p,/✓/);
  await eintrag(p,'2026-12-03','15:00','19:00');await eintrag(p,'2026-12-02','08:00','16:00');await sync(p,/✓/);
  assert.equal(kopf('Minijob','Januar 2026')[0],14);z=zl('Minijob','Dezember 2026');assert.equal(z.filter(x=>x[4]>0).length>0,true);console.log('ok 6',JSON.stringify(z));
+ // 6b Pausenabzug im Minijob: Umstellen gilt ab heute, ohne Einträge davor für alles
+ const abz=d=>p.evaluate(d=>miniTag(d,{id:'x',date:d,c:600,g:1200}).x.abzug,d);
+ assert.equal(await abz('2026-12-26'),0);assert(await abz('2026-12-25')>0); // p9=0 seit heute (2b), davor 45
+ await p.evaluate(()=>{S.set.p9=45;save();render()});assert.equal(await abz('2026-12-26'),45);
+ await p.selectOption('#mp','0');assert.equal(await abz('2026-12-26'),0);assert.equal(await abz('2026-12-25'),45);await sync(p,/✓/);
+ {const [m,h]=await p.evaluate(()=>[S.mdays,JSON.stringify(S.hist)]);assert(JSON.parse(h)['2026-12-26'].mp===1);
+  await p.evaluate(()=>{S.mdays=[]});await p.selectOption('#mp','1');await p.selectOption('#mp','0');assert.equal(await abz('2026-12-25'),0);
+  await p.evaluate(([m,h])=>{S.mdays=m;S.hist=JSON.parse(h);save();render()},[m,h]);await sync(p,/✓/)}
+ console.log('ok 6b');
  // 7 Neu laden: Zugang weg, Änderung wartet, Knopf überträgt
  await p.reload();await p.waitForTimeout(200);assert.match(await p.textContent('#sync'),/✓/);await eintrag(p,'2026-12-04','15:00','19:00');assert.match(await sync(p),/1 Änderung ist noch nicht/);
  await p.click('#gjetzt');await p.waitForTimeout(300);await sync(p,/✓/);

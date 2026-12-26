@@ -264,8 +264,8 @@ function feiertageZellen(){
 }
 // Bundesland, Rundung und Pausen stehen als Zusatzangabe an der Datei, damit ein neues Handy sie wiederfindet (Google: höchstens 124 Zeichen)
 function regelnText(){
-  var alt=Object.keys(S.hist).sort().slice(-5).map(function(k){var e=werte(S.hist[k]);return k+':'+e.p6+'/'+e.p9});
-  return {regeln:[S.set.land,S.set.rd,S.set.p6+'/'+S.set.p9].join('|'),pausen:alt.join(',')};
+  var alt=Object.keys(S.hist).sort().slice(-5).map(function(k){var e=werte(S.hist[k]);return k+':'+e.p6+'/'+e.p9+'/'+e.mp});
+  return {regeln:[S.set.land,S.set.rd,S.set.p6+'/'+S.set.p9+'/'+S.set.mp].join('|'),pausen:alt.join(',')};
 }
 var fund={};
 
@@ -362,11 +362,11 @@ function lohnUebernehmen(lohn){
   });
   vor=vor||werte(S.set);
   // Regeln von der Datei
-  var a=fund.Hauptjob||fund.Minijob||{},r=/^(\w*)\|([vm])\|(\d+)\/(\d+)$/.exec(a.regeln||'');
-  if(r){S.set.land=LAND[r[1]]?r[1]:'';S.set.rd=r[2];vor.p6=+r[3];vor.p9=+r[4]}
-  (a.pausen||'').split(',').forEach(function(t){var q=/^(\d{4}-\d\d-\d\d):(\d+)\/(\d+)$/.exec(t);if(q)P.push([q[1],{p6:+q[2],p9:+q[3]}])});
+  var a=fund.Hauptjob||fund.Minijob||{},r=/^(\w*)\|([vm])\|(\d+)\/(\d+)(?:\/([01]))?$/.exec(a.regeln||'');
+  if(r){S.set.land=LAND[r[1]]?r[1]:'';S.set.rd=r[2];vor.p6=+r[3];vor.p9=+r[4];vor.mp=r[5]==='0'?0:1}
+  (a.pausen||'').split(',').forEach(function(t){var q=/^(\d{4}-\d\d-\d\d):(\d+)\/(\d+)(?:\/([01]))?$/.exec(t);if(q)P.push([q[1],{p6:+q[2],p9:+q[3],mp:q[4]==='0'?0:1}])});
   function am(l,k){var x=l.filter(function(q){return q[0]>=k})[0];return x?x[1]:vor}
-  H.concat(P).map(function(q){return q[0]}).sort().forEach(function(k){var e=werte(am(H,k)),p=am(P,k);e.p6=p.p6;e.p9=p.p9;S.hist[k]=e});
+  H.concat(P).map(function(q){return q[0]}).sort().forEach(function(k){var e=werte(am(H,k)),p=am(P,k);e.p6=p.p6;e.p9=p.p9;e.mp=p.mp;S.hist[k]=e});
   var ks=Object.keys(S.hist).sort();ks.forEach(function(k,i){if(canon(S.hist[k])===canon(i+1<ks.length?S.hist[ks[i+1]]:vor))delete S.hist[k]});
   Object.keys(vor).forEach(function(k){S.set[k]=vor[k]});
 }
