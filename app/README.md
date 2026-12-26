@@ -11,6 +11,7 @@ Eigenständige Fassung der App für andere. Unterschiede zur privaten Fassung (`
 - In der Tabelle „Hauptjob“ steht die Pause aus der App in der versteckten Spalte N. Nur Zeilen ohne diesen Wert rundet die Tabelle selbst.
 - Feiertage (Mo–Fr) schreibt die App als eigene Zeilen in die Monatsblätter (ID `fJJJJMMTT`, ohne Zeiten und Art, bezahlt wird in H4). Bei jeder Änderung ordnet sie die Zeilen eines Monats nach Datum.
 - Die Formeln der Jahresübersicht (Soll, Fehlstunden, Brutto erst ab dem ersten Eintrag) schreibt `uebersichtAb()` in `google.js`, nicht der Generator der Vorlage.
+- Beim Öffnen vergleicht `neueFassung()` das Datum der geladenen Seite mit dem auf dem Server und lädt bei Bedarf neu. Unten in der App steht „Fassung vom …“.
 - Zellen leert die App über `values:batchClear` oder `updateCells`, nie mit `''`. Google Sheets speichert sonst einen leeren Text, und Formeln melden #VALUE!.
 
 Änderungen an Rundung, Pause oder Lohn in beiden `index.html` und in den Tabellenvorlagen nachziehen.

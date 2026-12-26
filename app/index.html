@@ -184,7 +184,7 @@ body.mini .haupt-only{display:none}
   <input id="imf" type="file" accept=".csv,text/csv,text/plain,text/comma-separated-values" multiple hidden>
   <p id="xmsg"></p>
   <button class="wide" id="inst" hidden>Als App installieren</button>
-  <p class="hint" style="text-align:center"><a href="hilfe.html">Anleitung</a> · <a href="datenschutz.html">Datenschutz</a></p>
+  <p class="hint" style="text-align:center"><a href="hilfe.html">Anleitung</a> · <a href="datenschutz.html">Datenschutz</a><br><span id="stand"></span></p>
 </div>
 
 <div class="bar"><div>
@@ -673,6 +673,34 @@ window.addEventListener('beforeinstallprompt',function(e){
   e.preventDefault();knopf.hidden=false;
   knopf.onclick=function(){e.prompt();knopf.hidden=true};
 });
+
+/* ---------- Neue Fassung sofort laden ----------
+   GitHub Pages erlaubt dem Browser, die Seite zehn Minuten lang aus dem Speicher zu zeigen. Deshalb beim Öffnen und nach
+   längerer Pause nachfragen, ob es eine neuere gibt. Je Fassung höchstens einmal neu laden und nie, während jemand etwas eingibt. */
+function neueFassung(){
+  if(!window.fetch||location.protocol==='file:')return;
+  fetch(location.pathname,{cache:'no-cache'}).then(function(a){
+    var neu=Date.parse(a.headers.get('Last-Modified')||''),hier=Date.parse(document.lastModified);
+    if(!a.ok||!neu||!(neu-hier>1000))return;
+    return fetch('google.js',{cache:'reload'}).then(function(b){return b.ok&&b.text()}).then(function(ok){
+      var el=document.activeElement,schon='';
+      try{schon=sessionStorage.getItem('stempelzeit-app-neu')}catch(e){}
+      if(!ok||schon===String(neu)||document.querySelector('.dlg.on')||(el&&/^(INPUT|SELECT)$/.test(el.tagName)))return;
+      try{sessionStorage.setItem('stempelzeit-app-neu',neu)}catch(e){return}
+      location.reload();
+    });
+  }).catch(function(){});
+}
+var wegSeit=0;
+document.addEventListener('visibilitychange',function(){
+  // Kurz weg heißt oft: im Google-Fenster zum Anmelden. Dann nicht stören.
+  if(document.hidden)wegSeit=Date.now();else if(wegSeit&&Date.now()-wegSeit>600000)neueFassung();
+});
+(function(){
+  var d=new Date(document.lastModified);
+  if(!isNaN(d))document.getElementById('stand').textContent='Fassung vom '+pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'+d.getFullYear()+', '+pad(d.getHours())+':'+pad(d.getMinutes())+' Uhr';
+})();
+neueFassung();
 
 render();setInterval(render,1000);
 </script>
