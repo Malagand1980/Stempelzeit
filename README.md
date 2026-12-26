@@ -94,10 +94,17 @@ Diese Datei beschreibt den aktuellen Stand der App, damit in diesem Projekt dire
 }
 ```
 
+## Lohnänderung
+
+- Eine Änderung von Stundenlohn, Zuschlägen oder Vertragsstunden gilt ab dem Tag, an dem sie eingetragen wird. Urlaub, Krank, Feiertage und Minijob-Tage davor behalten ihren Verdienst, geplante Tage danach rechnen mit dem neuen Wert.
+- Die früheren Werte stehen unter den Einstellungen („Bis 25.12.2026: 25,00 €“) und lassen sich dort löschen.
+- Ohne Einträge vor dem heutigen Tag wird nichts festgehalten (Ersteinrichtung).
+- Gespeichert in `hist: { "JJJJ-MM-TT": { wage, ot, ct, uz } }`: Werte, die für alle Tage **vor** diesem Datum galten.
+
 ## Export-Datei einlesen
 
 - Liest `Hauptjob_*.csv` und `Minijob_*.csv` zurück in die App, z. B. beim Wechsel des Geräts oder Browsers. Vorhandene Einträge bleiben unverändert, doppelt kommt nichts.
-- Der Verdienst wird mit den aktuellen Einstellungen berechnet, also vorher den Stundenlohn prüfen.
+- Der Verdienst wird mit den Einstellungen berechnet, die am jeweiligen Tag galten, also vorher den Stundenlohn prüfen.
 
 ## Abgleich Handy und PC
 

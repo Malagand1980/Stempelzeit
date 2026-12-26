@@ -125,6 +125,8 @@ body.mini .haupt-only{display:none}
       <label>Vertrag (Std./Tag)<input id="ct" type="number" inputmode="decimal" step="0.25"></label>
       <label>Urlaubszuschlag (%)<input id="uz" type="number" inputmode="decimal" step="1"></label>
     </div>
+    <p class="hint">Änderungen gelten ab heute. Frühere Tage behalten ihren Verdienst.</p>
+    <div id="hist"></div>
   </div>
   <div class="mini-only">
     <p class="hint" id="mlohn"></p>
@@ -167,6 +169,8 @@ try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(p&&p.set)
 if(!S.mdays)S.mdays=[];
 if(!S.urlaub)S.urlaub=[];
 if(!S.krank)S.krank=[];
+// Frühere Einstellungen: S.hist['JJJJ-MM-TT'] = Werte, die für alle Tage VOR diesem Datum galten
+if(!S.hist)S.hist={};
 // Artifact-Stand: Urlaub lag als u:1 in days, Zuschlag hieß vz -> übernehmen
 if(S.set.uz===undefined&&S.set.vz!==undefined)S.set.uz=S.set.vz;
 if(S.set.uz===undefined)S.set.uz=30;
@@ -203,8 +207,11 @@ function feiertage(y){
   return FTC[y]=t;
 }
 function feiertag(k){return feiertage(+k.slice(0,4))[k]||''}
+// Einstellungen, die am Tag d galten: eine Lohnänderung wirkt nie rückwirkend
+function setAm(d){var ab=Object.keys(S.hist).filter(function(k){return k>d}).sort()[0];return ab?S.hist[ab]:S.set}
+function ctMin(d){return Math.round((+setAm(d).ct||0)*60)}
 // Bezahlte Feiertage (Mo–Fr) im Monat p; im laufenden Monat nur bis heute
-function ftpay(){return (+S.set.ct||0)*(+S.set.wage||0)}
+function ftpay(d){var e=setAm(d);return (+e.ct||0)*(+e.wage||0)}
 function feiertageImMonat(p){
   var a=p.split('-'),y=+a[0],m=+a[1],t=feiertage(y),heute=dkey(new Date()),res=[];
   Object.keys(t).sort().forEach(function(k){
@@ -215,12 +222,12 @@ function feiertageImMonat(p){
   return res;
 }
 // Krankheitstag: wie ein Feiertag, Vertragsstunden zum normalen Stundenlohn ohne Zuschlag
-function kpay(){return ftpay()}
-function upay(){return (+S.set.ct||0)*(+S.set.wage||0)*(1+(+S.set.uz||0)/100)}
-function calc(c,g){
+function kpay(d){return ftpay(d)}
+function upay(d){return ftpay(d)*(1+(+setAm(d).uz||0)/100)}
+function calc(c,g,d){
   var span=Math.max(0,g-c),pause=pauseFor(span),net=Math.max(0,span-pause);
-  var lim=Math.round(S.set.ct*60),reg=Math.min(net,lim),ov=Math.max(0,net-lim);
-  var w=+S.set.wage||0,z=1+(+S.set.ot||0)/100;
+  var e=setAm(d),lim=ctMin(d),reg=Math.min(net,lim),ov=Math.max(0,net-lim);
+  var w=+e.wage||0,z=1+(+e.ot||0)/100;
   return {net:net,pay:reg/60*w+ov/60*w*z};
 }
 
@@ -243,7 +250,7 @@ function miniTag(date,extra){
     var s=Math.max(0,x.g-x.c);span+=s;
     var abzug=Math.min(s,Math.max(0,pauseFor(span)-schon));schon+=abzug;
     var net=s-abzug;
-    res[x.id]={span:s,abzug:abzug,net:net,pay:net/60*(+S.set.wage||0)};
+    res[x.id]={span:s,abzug:abzug,net:net,pay:net/60*(+setAm(date).wage||0)};
   });
   return res;
 }
@@ -258,7 +265,20 @@ function shiftMonth(p,d){var a=p.split('-'),dt=new Date(+a[0],+a[1]-1+d,1);retur
 function isMini(){return S.mode==='mini'}
 function curDays(){return isMini()?S.mdays:S.days}
 
+// Liste der früheren Werte unter den Einstellungen
+function tagVor(k){var a=k.split('-'),d=new Date(+a[0],+a[1]-1,+a[2]-1);return pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'+d.getFullYear()}
+var lastHist='';
+function histZeigen(){
+  var t=Object.keys(S.hist).sort().reverse().map(function(k){
+    var e=werte(S.hist[k]);
+    return '<div class="it"><div>Bis '+tagVor(k)+': '+eur(e.wage)+'<small>'+zahlDe(e.ct)+' Std. · Überstunden +'+zahlDe(e.ot)+' % · Urlaub +'+zahlDe(e.uz)+' %</small></div><span><button class="x" data-h="'+k+'" aria-label="Löschen">✕</button></span></div>';
+  }).join('');
+  if(t!==lastHist){document.getElementById('hist').innerHTML=t;lastHist=t}
+}
+function zahlDe(x){return x.toLocaleString('de-DE')}
+
 function render(){
+  histZeigen();
   var now=new Date(),total=0,mins=0,html='',mini=isMini(),o=mini?S.mopen:S.open;
   document.body.className=mini?'mini':'';
   document.getElementById('mh-haupt').className=mini?'':'on';
@@ -268,12 +288,12 @@ function render(){
 
   if(!mini){
     S.days.filter(function(x){return x.date.indexOf(monthPrefix())==0}).forEach(function(x){total+=x.pay;mins+=x.net});
-    S.urlaub.filter(function(x){return x.date.indexOf(monthPrefix())==0}).forEach(function(){total+=upay();mins+=Math.round((+S.set.ct||0)*60)});
-    S.krank.filter(function(x){return x.date.indexOf(monthPrefix())==0}).forEach(function(){total+=kpay();mins+=Math.round((+S.set.ct||0)*60)});
-    feiertageImMonat(monthPrefix()).forEach(function(){total+=ftpay()});
+    S.urlaub.filter(function(x){return x.date.indexOf(monthPrefix())==0}).forEach(function(x){total+=upay(x.date);mins+=ctMin(x.date)});
+    S.krank.filter(function(x){return x.date.indexOf(monthPrefix())==0}).forEach(function(x){total+=kpay(x.date);mins+=ctMin(x.date)});
+    feiertageImMonat(monthPrefix()).forEach(function(x){total+=ftpay(x.date)});
     if(o){
       var od=new Date(o.ts),c=kommen(od),g=r15(minOf(now));
-      var live=calc(c,Math.max(c,g));if(dkey(od).indexOf(viewMonth)==0){total+=live.pay;mins+=live.net}
+      var live=calc(c,Math.max(c,g),dkey(od));if(dkey(od).indexOf(viewMonth)==0){total+=live.pay;mins+=live.net}
       st.textContent='Gekommen: '+hm(c)+' Uhr (gestempelt '+hm(minOf(od))+')';
       var end=new Date(od.getFullYear(),od.getMonth(),od.getDate()).getTime()+(c+540)*60000;
       var diff=end-now.getTime(),a=Math.abs(diff),s=Math.floor(a/1000);
@@ -314,9 +334,9 @@ function render(){
   var lst=curDays().filter(function(x){return x.date.indexOf(monthPrefix())==0});
   if(!mini){lst=lst.concat(S.urlaub.filter(function(x){return x.date.indexOf(monthPrefix())==0}).map(function(x){return {id:x.id,date:x.date,c:-1,u:true}})).concat(S.krank.filter(function(x){return x.date.indexOf(monthPrefix())==0}).map(function(x){return {id:x.id,date:x.date,c:-1,k:true}})).concat(feiertageImMonat(monthPrefix()));lst.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.c-b.c})}
   lst.slice().reverse().forEach(function(x){
-    if(x.f){var fd=x.date.split('-');html+='<div class="it"><div>'+fd[2]+'.'+fd[1]+'. · 🎉 '+x.f+'<span class="tag f">Feiertag</span><small>'+hm(Math.round((+S.set.ct||0)*60))+' h bezahlt · '+eur(ftpay())+'</small></div></div>';return}
-    if(x.u){var ud=x.date.split('-');html+='<div class="it"><div>'+ud[2]+'.'+ud[1]+'. · 🌴 Urlaub<span class="tag u">Urlaub</span><small>'+hm(Math.round((+S.set.ct||0)*60))+' h · '+eur(upay())+'</small></div><span><button class="x" data-uv="'+x.id+'" aria-label="Löschen">✕</button></span></div>';return}
-    if(x.k){var kd=x.date.split('-');html+='<div class="it"><div>'+kd[2]+'.'+kd[1]+'. · 🤒 Krank<span class="tag k">Krank</span><small>'+hm(Math.round((+S.set.ct||0)*60))+' h · '+eur(kpay())+'</small></div><span><button class="x" data-kv="'+x.id+'" aria-label="Löschen">✕</button></span></div>';return}
+    if(x.f){var fd=x.date.split('-');html+='<div class="it"><div>'+fd[2]+'.'+fd[1]+'. · 🎉 '+x.f+'<span class="tag f">Feiertag</span><small>'+hm(ctMin(x.date))+' h bezahlt · '+eur(ftpay(x.date))+'</small></div></div>';return}
+    if(x.u){var ud=x.date.split('-');html+='<div class="it"><div>'+ud[2]+'.'+ud[1]+'. · 🌴 Urlaub<span class="tag u">Urlaub</span><small>'+hm(ctMin(x.date))+' h · '+eur(upay(x.date))+'</small></div><span><button class="x" data-uv="'+x.id+'" aria-label="Löschen">✕</button></span></div>';return}
+    if(x.k){var kd=x.date.split('-');html+='<div class="it"><div>'+kd[2]+'.'+kd[1]+'. · 🤒 Krank<span class="tag k">Krank</span><small>'+hm(ctMin(x.date))+' h · '+eur(kpay(x.date))+'</small></div><span><button class="x" data-kv="'+x.id+'" aria-label="Löschen">✕</button></span></div>';return}
     var d=x.date.split('-'),net=x.net,pay=x.pay,extra='';
     if(mini){var i=miniInfo(x);net=i.net;pay=i.pay;if(i.abzug)extra=' · Pause '+i.abzug+' Min.'}
     html+='<div class="it"><div>'+d[2]+'.'+d[1]+'. · '+hm(x.c)+'–'+hm(x.g%1440)+'<small>Netto '+hm(net)+' h · '+eur(pay)+extra+'</small></div><span><button class="x" data-ed="'+x.id+'" aria-label="Bearbeiten">✎</button><button class="x" data-id="'+x.id+'" aria-label="Löschen">✕</button></span></div>';
@@ -340,7 +360,7 @@ function ausstempeln(mini,now){
     S.mopen=null;save();render();
     exportMini(true);
   }else{
-    var r=calc(c,g);
+    var r=calc(c,g,dkey(od));
     S.days.push({id:now.getTime(),date:dkey(od),c:c,g:g,net:r.net,pay:r.pay});
     S.open=null;save();render();
     exportHaupt(true);
@@ -384,7 +404,8 @@ document.getElementById('list').onclick=function(e){
 document.getElementById('no').onclick=function(){pendingId=null;pendingU='';document.getElementById('dlg').className='dlg'};
 document.getElementById('yes').onclick=function(){
   var flt=function(d){return String(d.id)!==pendingId};
-  if(pendingU)S[pendingU]=S[pendingU].filter(flt);else if(isMini())S.mdays=S.mdays.filter(flt);else S.days=S.days.filter(flt);
+  if(pendingU==='hist')delete S.hist[pendingId];
+  else if(pendingU)S[pendingU]=S[pendingU].filter(flt);else if(isMini())S.mdays=S.mdays.filter(flt);else S.days=S.days.filter(flt);
   pendingId=null;pendingU='';document.getElementById('dlg').className='dlg';save();render();
 };
 var editId=null;
@@ -411,7 +432,7 @@ document.getElementById('esv').onclick=function(){
     else{S.mdays.push({id:Date.now(),date:dt,c:c,g:g})}
     S.mdays.sort(srt);
   }else{
-    var r=calc(c,g);
+    var r=calc(c,g,dt);
     if(editId){S.days.forEach(function(d){if(String(d.id)===String(editId)){d.date=dt;d.c=c;d.g=g;d.net=r.net;d.pay=r.pay}})}
     else{S.days.push({id:Date.now(),date:dt,c:c,g:g,net:r.net,pay:r.pay})}
     S.days.sort(srt);
@@ -461,8 +482,23 @@ document.getElementById('usv').onclick=function(){
 var f={wage:'wage',ot:'ot',ct:'ct',uz:'uz'};
 Object.keys(f).forEach(function(k){
   var el=document.getElementById(f[k]);el.value=S.set[k];
-  el.oninput=function(){S.set[k]=k=='sh'?el.value:parseFloat(el.value.replace(',','.'))||0;save(1000);render()};
+  el.oninput=function(){lohnMerken();S.set[k]=parseFloat(el.value.replace(',','.'))||0;lohnAufraeumen();save(1000);render()};
 });
+/* Änderungen gelten ab heute. Der Stand davor wird einmal pro Tag festgehalten (beim ersten Tastendruck),
+   aber nur, wenn es schon Einträge vor heute gibt: sonst ist es die Ersteinrichtung. */
+function werte(e){return {wage:+e.wage||0,ot:+e.ot||0,ct:+e.ct||0,uz:+e.uz||0}}
+function lohnMerken(){
+  var h=dkey(new Date());
+  if(S.hist[h]||!S.days.concat(S.mdays,S.urlaub,S.krank).some(function(x){return x.date<h}))return;
+  S.hist[h]=werte(S.set);
+}
+function lohnAufraeumen(){var h=dkey(new Date());if(S.hist[h]&&canon(werte(S.hist[h]))===canon(werte(S.set)))delete S.hist[h]}
+document.getElementById('hist').onclick=function(e){
+  var b=e.target.closest?e.target.closest('[data-h]'):null;if(!b)return;
+  pendingU='hist';pendingId=b.getAttribute('data-h');
+  document.getElementById('dtx').textContent='Frühere Werte (bis '+tagVor(pendingId)+') wirklich löschen? Urlaub, Krank und Feiertage aus dieser Zeit werden dann mit den danach gültigen Werten berechnet. Gestempelte Tage bleiben, wie sie sind.';
+  document.getElementById('dlg').className='dlg on';
+};
 
 /* ---------- Export für Excel ----------
    Minijob:  Minijob_JJJJMMTT-HHMMSS.csv   Spalten: ID;Datum;Kommen;Gehen;Pausenabzug (Min.)
@@ -528,7 +564,7 @@ function csvEinlesen(text){
     var l=mini?S.mdays:S.days;
     if(l.some(function(x){return x.id===id||(x.date===date&&x.c===c&&x.g===g)})){erg.da++;return}
     var e={id:id,date:date,c:c,g:g};
-    if(!mini){var q=calc(c,g);e.net=q.net;e.pay=q.pay}
+    if(!mini){var q=calc(c,g,date);e.net=q.net;e.pay=q.pay}
     l.push(e);erg.neu++;
   });
   [S.days,S.mdays,S.urlaub,S.krank].forEach(function(l){l.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:(a.c||0)-(b.c||0)})});
@@ -541,7 +577,7 @@ document.getElementById('imf').onchange=function(){
     var neu=0,da=0,falsch=0;
     texte.forEach(function(t){var e=csvEinlesen(t);if(e){neu+=e.neu;da+=e.da}else falsch++});
     save();render();
-    msg.textContent=neu+' Einträge übernommen'+(da?', '+da+' waren schon da':'')+(neu?' (berechnet mit '+eur(+S.set.wage||0)+' Stundenlohn)':'')+(falsch?'. '+falsch+' Datei(en) sind kein Stempelzeit-Export':'')+'.';
+    msg.textContent=neu+' Einträge übernommen'+(da?', '+da+' waren schon da':'')+(neu&&!Object.keys(S.hist).length?' (berechnet mit '+eur(+S.set.wage||0)+' Stundenlohn)':'')+(falsch?'. '+falsch+' Datei(en) sind kein Stempelzeit-Export':'')+'.';
   }).catch(function(){msg.textContent='Datei konnte nicht gelesen werden.'});
   el.value='';
 };
@@ -550,7 +586,7 @@ document.getElementById('imf').onchange=function(){
    Läuft nur im Claude-Artifact (Fähigkeiten db + user). Überall sonst bleibt alles wie bisher auf dem Gerät.
    localStorage bleibt der Arbeitsstand, damit Stempeln auch ohne Netz geht. Jeder Eintrag wird einzeln abgeglichen:
    data/users/<id>/JJJJ-MM  { i: { d<ID>|m<ID>|u<Datum>|k<Datum>: {…, x:0|1} } }   (x:1 = gelöscht)
-   data/users/<id>/status   { i: { set, open, mopen } }
+   data/users/<id>/status   { i: { set, open, mopen, h<Datum>: frühere Werte bis zum Tag davor } }
    SB merkt sich den zuletzt abgeglichenen Stand. So ist erkennbar, welche Seite etwas geändert hat. */
 var SKEY='marcel-stempelzeit-sync-v1',SB={},SR=null,sIds=null,sCol=null,sBusy=false,sAgain=false,sTimer=null;
 var S_STD=canon({wage:25,ot:25,ct:7.5,sh:'06:00',uz:30});
@@ -566,6 +602,7 @@ function flach(){
   S.urlaub.forEach(function(x){put('u',x,x.date,{id:x.id,date:x.date})});
   S.krank.forEach(function(x){put('k',x,x.date,{id:x.id,date:x.date})});
   r['status/set']=canon({wage:+S.set.wage||0,ot:+S.set.ot||0,ct:+S.set.ct||0,uz:+S.set.uz||0,sh:S.set.sh||'06:00'});
+  Object.keys(S.hist).forEach(function(ab){var e=werte(S.hist[ab]);e.x=0;r['status/h'+ab]=canon(e)});
   r['status/open']=canon({ts:S.open?S.open.ts:0});
   r['status/mopen']=canon({ts:S.mopen?S.mopen.ts:0});
   return r;
@@ -579,6 +616,7 @@ function uebernehmen(neu){
     var v=JSON.parse(neu[k]),a=k.split('/'),n=a[1];
     if(a[0]==='status'){
       if(n==='set')Object.keys(v).forEach(function(q){S.set[q]=v[q]});
+      else if(n.charAt(0)==='h'){if(v.x===1)delete S.hist[n.slice(1)];else S.hist[n.slice(1)]=werte(v)}
       else S[n]=v.ts?{ts:v.ts}:null;
       return;
     }
