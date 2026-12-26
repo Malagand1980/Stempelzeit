@@ -175,6 +175,30 @@ function uebersicht(datei,cfg,u,name){
   });
 }
 
+/* Jahresübersicht Hauptjob: Sollstunden und Feiertagslohn zählen erst ab dem Monat des ersten Eintrags und nur für Monate,
+   die schon begonnen haben. Spalte K (ausgeblendet) ist 1 ab diesem Monat. Die Monatsblätter bleiben unverändert.
+   Formeln ohne Trennzeichen, denn ob Google „;“ oder „,“ erwartet, hängt von der Sprache der Tabelle ab.
+   UEB_STAND hochzählen, wenn schon angelegte Tabellen die Formeln neu bekommen sollen */
+var UEB_STAND=1;
+function uebersichtAb(datei,b){
+  if(!b.ueb)return Promise.resolve();
+  var e=ART.Hauptjob.uebErste;
+  return lesen(datei,[blatt(UEB,'B'+e+':B')]).then(function(r){
+    var fl=[],vor='K'+(e-1);
+    r[0].forEach(function(q,i){
+      var m=monatAus(String(q[0]||'')),z=e+i,n=monatName(m||'2026-01'),da="("+blatt(n,'B4')+'<=TODAY())*K'+z;
+      if(!b.monate[m])return;
+      fl.push([blatt(UEB,'E'+z+':F'+z),[['='+da+'*'+blatt(n,'D6'),'=D'+z+'-E'+z]]],
+        [blatt(UEB,'I'+z),[['='+blatt(n,'J4')+'-'+blatt(n,'H4')+'*(1-'+da+')']]],
+        [blatt(UEB,'K'+z),[['=SIGN(N('+vor+')+COUNT('+blatt(n,'C'+ERSTE+':D'+LETZTE)+')+'+blatt(n,'G6')+'+'+blatt(n,'I6')+')']]]);
+      vor='K'+z;
+    });
+    return schreiben(datei,fl,true);
+  }).then(function(){
+    return umbauen(datei,[{updateDimensionProperties:{range:{sheetId:b.ueb.sheetId,dimension:'COLUMNS',startIndex:10,endIndex:11},properties:{hiddenByUser:true},fields:'hiddenByUser'}}]);
+  });
+}
+
 /* ---------- Einträge ---------- */
 // Tageszahl wie in Google Sheets, unabhängig von Zeitzonen
 function seriell(d){var a=d.split('-');return Math.round((Date.UTC(+a[0],+a[1]-1,+a[2])-Date.UTC(1899,11,30))/864e5)}
@@ -310,7 +334,10 @@ function jobUebertragen(job,alles){
       var erster=b.liste[0],vg=vorgaben(job,erster),neu=Object.keys(vg).filter(function(m){return J.set[m]!==JSON.stringify(vg[m])});
       Object.keys(a).forEach(function(m){if(m<erster){a[m].setzen.forEach(function(nr){delete s[nr]});if(a[m].setzen.length)voll.push(monatName(m)+' (Blatt fehlt)');delete a[m]}});
       var ziel=Object.keys(a).concat(neu).sort().pop();
+      if(ziel>b.liste[b.liste.length-1]){J.ueb=0;merken()}   // neue Monate brauchen auch die Formeln der Übersicht
       return (ziel?monateBis(datei,job,b,ziel):Promise.resolve()).then(function(){
+        return job==='Hauptjob'&&J.ueb!==UEB_STAND?uebersichtAb(datei,b).then(function(){J.ueb=UEB_STAND;merken()}):null;
+      }).then(function(){
         // Monate, in denen die Feiertagszeilen fehlen oder zu einem anderen Bundesland gehören
         b.liste.forEach(function(m){zeilen[m]=stand;if((alles||(J.zeilen||{})[m]!==stand)&&!a[m])a[m]={setzen:[],loeschen:[]}});
         // Gelöschte Zwischenmonate nicht anfassen

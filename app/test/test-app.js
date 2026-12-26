@@ -30,6 +30,7 @@ function google(m,url,body,ct){const u=new URL(url),p=u.pathname;log.push(m+' '+
  if(q[2]===':batchUpdate'){w.requests.forEach(r=>{if(r.duplicateSheet){const y=r.duplicateSheet,o=d.s.find(s=>s.sheetId===y.sourceSheetId);d.s.splice(y.insertSheetIndex,0,{sheetId:y.newSheetId,title:y.newSheetName,cells:{...o.cells}})}
    else if(r.copyPaste){const y=r.copyPaste;assert(y.destination.endRowIndex<=(sh(d,'Übersicht').rows))}
    else if(r.updateCells){const y=r.updateCells,s=d.s.find(s=>s.sheetId===y.start.sheetId);assert.equal(y.fields,'userEnteredValue');y.rows.forEach((z,i)=>z.values.forEach((v,j)=>{const k=A(y.start.columnIndex+1+j,y.start.rowIndex+1+i),w=v.userEnteredValue;assert(y.start.rowIndex+i<47);if(!w){delete s.cells[k];return}const x=Object.values(w)[0];assert(x!=='');s.cells[k]=x}))}
+   else if(r.updateDimensionProperties)assert.equal(r.updateDimensionProperties.range.startIndex,10);
    else if(r.appendDimension)sh(d,'Übersicht').rows+=r.appendDimension.length;else assert(r.updateSpreadsheetProperties)});return{}}
  throw Error('unbekannt '+url)}
 const GIS=`window.google={accounts:{oauth2:{hasGrantedAllScopes:()=>!window.keinRecht,revoke:()=>{},initTokenClient:c=>({requestAccessToken:()=>{window.popup();setTimeout(()=>window.abbruch?c.error_callback({type:'popup_closed'}):c.callback({access_token:'T',expires_in:3600}),20)}})}}}`;
@@ -100,7 +101,7 @@ const sync=async(p,t)=>{await p.waitForTimeout(1700);await ruhe(p);const s=await
  // 4 Urlaub über das Ende der Vorlage hinaus: neue Monate + Übersicht
  await p.click('#uadd');await p.fill('#uf','2028-01-31');await p.fill('#ut','2028-02-02');await p.click('#usv');await sync(p,/✓/);
  assert.equal(zl('Hauptjob','Februar 2028').length,2);assert.equal(sh(d,'Februar 2028').cells.C4,"='Januar 2028'!C4");
- const u=sh(d,'Übersicht').cells;assert.equal(u.B41,'Januar 2028');assert.equal(u.B42,'Februar 2028');assert.equal(u.I42,"='Februar 2028'!J4");
+ const u=sh(d,'Übersicht').cells;assert.equal(u.B41,'Januar 2028');assert.equal(u.B42,'Februar 2028');assert.equal(u.I42,"='Februar 2028'!J4-'Februar 2028'!H4*(1-('Februar 2028'!B4<=TODAY())*K42)");assert.equal(u.E17,"=('Januar 2026'!B4<=TODAY())*K17*'Januar 2026'!D6");assert.equal(u.F42,'=D42-E42');assert.equal(u.K42,"=SIGN(N(K41)+COUNT('Februar 2028'!C8:D47)+'Februar 2028'!G6+'Februar 2028'!I6)");
  assert.equal(sh(d,'Dezember 2026').cells.K12,'von Hand');assert.equal(zl('Hauptjob','Dezember 2026').length,2);console.log('ok 4');
  // 4b Feiertage als eigene Zeilen, nach Datum sortiert; Stempeln am Feiertag überschreibt nichts
  {const tab=b=>{const c=sh(d,b).cells,r=[];for(let k=8;k<=47;k++)if(c['L'+k])r.push([c['B'+k],c['C'+k]===undefined?'-':Math.round(c['C'+k]*1440),c['K'+k]||'',c['N'+k]===undefined?'':c['N'+k]]);return r};
