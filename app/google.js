@@ -175,6 +175,30 @@ function uebersicht(datei,cfg,u,name){
   });
 }
 
+/* Jahresübersicht Hauptjob: Sollstunden und Feiertagslohn zählen erst ab dem Monat des ersten Eintrags und nur für Monate,
+   die schon begonnen haben. Spalte K (ausgeblendet) ist 1 ab diesem Monat. Die Monatsblätter bleiben unverändert.
+   Formeln ohne Trennzeichen, denn ob Google „;“ oder „,“ erwartet, hängt von der Sprache der Tabelle ab.
+   UEB_STAND hochzählen, wenn schon angelegte Tabellen die Formeln neu bekommen sollen */
+var UEB_STAND=1;
+function uebersichtAb(datei,b){
+  if(!b.ueb)return Promise.resolve();
+  var e=ART.Hauptjob.uebErste;
+  return lesen(datei,[blatt(UEB,'B'+e+':B')]).then(function(r){
+    var fl=[],vor='K'+(e-1);
+    r[0].forEach(function(q,i){
+      var m=monatAus(String(q[0]||'')),z=e+i,n=monatName(m||'2026-01'),da="("+blatt(n,'B4')+'<=TODAY())*K'+z;
+      if(!b.monate[m])return;
+      fl.push([blatt(UEB,'E'+z+':F'+z),[['='+da+'*'+blatt(n,'D6'),'=D'+z+'-E'+z]]],
+        [blatt(UEB,'I'+z),[['='+blatt(n,'J4')+'-'+blatt(n,'H4')+'*(1-'+da+')']]],
+        [blatt(UEB,'K'+z),[['=SIGN(N('+vor+')+COUNT('+blatt(n,'C'+ERSTE+':D'+LETZTE)+')+'+blatt(n,'G6')+'+'+blatt(n,'I6')+')']]]);
+      vor='K'+z;
+    });
+    return schreiben(datei,fl,true);
+  }).then(function(){
+    return umbauen(datei,[{updateDimensionProperties:{range:{sheetId:b.ueb.sheetId,dimension:'COLUMNS',startIndex:10,endIndex:11},properties:{hiddenByUser:true},fields:'hiddenByUser'}}]);
+  });
+}
+
 /* ---------- Einträge ---------- */
 // Tageszahl wie in Google Sheets, unabhängig von Zeitzonen
 function seriell(d){var a=d.split('-');return Math.round((Date.UTC(+a[0],+a[1]-1,+a[2])-Date.UTC(1899,11,30))/864e5)}
@@ -213,32 +237,62 @@ function gleich(a,b){
   if(a===undefined||a===null)a='';
   return typeof a==='number'&&typeof b==='number'?Math.abs(a-b)<0.0001:String(a)===String(b);
 }
-// Zellen eines Monatsblatts an den Soll-Stand anpassen. Zeilen ohne App-ID (von Hand) bleiben unberührt,
-// außer sie haben denselben Tag und dieselbe Kommen-Zeit bzw. dieselbe Art.
-function blattAnpassen(job,name,zeilen,auf,s,voll){
-  var cfg=ART[job],id=cfg.idx,pn=cfg.ende!==cfg.id?cfg.breite-1:0,data=[],z=[],i;
+// Feiertage Montag bis Freitag als eigene Zeilen: nur Datum und Name in der Bemerkung. Bezahlt werden sie oben im Blatt (H4),
+// deshalb bleibt die Zeile ohne Zeiten und ohne Art. Die ID beginnt mit „f“, damit ein neues Handy sie nicht als Eintrag einliest.
+// ZEILEN_STAND hochzählen, wenn die Zeilen in allen Monaten neu geschrieben werden sollen
+var ZEILEN_STAND='/1';
+function ftId(nr){return /^f\d{8}$/.test(nr)}
+function ftZeilen(m){
+  var r={},t=feiertage(+m.slice(0,4));
+  Object.keys(t).forEach(function(d){
+    if(d.slice(0,7)===m&&seriell(d)%7>1)r['f'+d.replace(/-/g,'')]={d:seriell(d),n:'Feiertag: '+t[d]};   // Rest 0 = Samstag, 1 = Sonntag
+  });
+  return r;
+}
+/* Ein Monatsblatt an den Soll-Stand anpassen und nach Datum sortieren. Jeder Eintrag hat über die App-ID seine eigene Zeile.
+   Zeilen ohne App-ID (von Hand) bleiben stehen, außer sie haben denselben Tag und dieselbe Kommen-Zeit bzw. dieselbe Art.
+   Ergebnis: Anfragen für umbauen(). Google führt sie ganz oder gar nicht aus, so geht beim Verschieben keine Zeile verloren. */
+function blattAnpassen(job,m,sheetId,zeilen,auf,s,voll){
+  var cfg=ART[job],id=cfg.idx,rest=id-1,pn=cfg.ende!==cfg.id?cfg.breite-1:0,z=[],i;
+  var gruppen=[[0,1,2,3],[rest,id]].concat(pn?[[pn]]:[]),ft=job==='Hauptjob'?ftZeilen(m):{};
   for(i=0;i<=LETZTE-ERSTE;i++){z[i]=(zeilen[i]||[]).slice();while(z[i].length<cfg.breite)z[i].push('')}
+  var alt=z.map(function(q){return q.slice()});
   function finde(f){for(var k=0;k<z.length;k++)if(f(z[k]))return k;return -1}
   function idVon(q){return String(q[id]).trim()}
-  auf.loeschen.forEach(function(nr){
-    var k=finde(function(q){return idVon(q)===nr});if(k<0)return;
-    data.push([blatt(name,'B'+(ERSTE+k)+':E'+(ERSTE+k)),[['','','','']]],[blatt(name,cfg.rest+(ERSTE+k)+':'+cfg.id+(ERSTE+k)),[['','']]]);
-    if(pn)data.push([blatt(name,cfg.ende+(ERSTE+k)),[['']]]);
-    z[k]=z[k].map(function(){return ''});
-  });
+  function belegt(q){return idVon(q)||q[0]!==''||q[1]!==''||q[2]!==''||q[rest]!==''}
+  function frei(){return finde(function(q){return !belegt(q)})}
+  function leeren(k){gruppen.forEach(function(g){g.forEach(function(c){z[k][c]=''})})}
+  auf.loeschen.forEach(function(nr){var k=finde(function(q){return idVon(q)===nr});if(k>=0)leeren(k)});
+  z.forEach(function(q,k){if(ftId(idVon(q))&&!ft[idVon(q)])leeren(k)});
   auf.setzen.forEach(function(nr){
     var e=s[nr].z;
     var k=finde(function(q){return idVon(q)===nr});
     if(k<0)k=finde(function(q){return !idVon(q)&&q[0]===e[0]&&(e[1]===''?q[3]===e[3]:q[1]!==''&&gleich(q[1],e[1]))});
-    if(k<0)k=finde(function(q){return !idVon(q)&&q[0]===''&&q[1]===''&&q[2]===''&&q[id-1]===''});
-    if(k<0){voll.push(name);delete s[nr];return}
-    var r=ERSTE+k,da=e.every(function(w,n){return gleich(z[k][n],w)});
-    if(!da)data.push([blatt(name,'B'+r+':E'+r),[e]]);
-    if(pn&&!gleich(z[k][pn],s[nr].p))data.push([blatt(name,cfg.ende+r),[[s[nr].p]]]);
-    if(idVon(z[k])!==nr)data.push([blatt(name,cfg.id+r),[[nr]]]);
+    if(k<0)k=frei();
+    if(k<0){k=finde(function(q){return ftId(idVon(q))});if(k>=0)leeren(k)}   // Einträge gehen vor Feiertagszeilen
+    if(k<0){voll.push(monatName(m));delete s[nr];return}
     e.forEach(function(w,n){z[k][n]=w});z[k][id]=nr;if(pn)z[k][pn]=s[nr].p;
   });
-  return data;
+  Object.keys(ft).forEach(function(nr){
+    if(finde(function(q){return idVon(q)===nr})>=0)return;
+    var k=frei();if(k<0)return;
+    z[k][0]=ft[nr].d;z[k][rest]=ft[nr].n;z[k][id]=nr;
+  });
+  // Zeilen der App nach Tag und Kommen ordnen, Zeilen von Hand behalten ihren Platz
+  function zahl(w){return typeof w==='number'?w:w===''?-1:1e9}
+  var app=z.filter(idVon).map(function(q){return q.slice()}).sort(function(a,b){return zahl(a[0])-zahl(b[0])||zahl(a[1])-zahl(b[1])});
+  z.forEach(function(q,k){
+    if(belegt(q)&&!idVon(q))return;
+    var n=app.shift();
+    if(n)gruppen.forEach(function(g){g.forEach(function(c){q[c]=n[c]})});else leeren(k);
+  });
+  var an=[];
+  z.forEach(function(q,k){gruppen.forEach(function(g){
+    if(g.every(function(c){return gleich(alt[k][c],q[c])}))return;
+    an.push({updateCells:{start:{sheetId:sheetId,rowIndex:ERSTE-1+k,columnIndex:1+g[0]},fields:'userEnteredValue',rows:[{values:g.map(function(c){
+      return q[c]===''?{}:{userEnteredValue:typeof q[c]==='number'?{numberValue:q[c]}:typeof q[c]==='boolean'?{boolValue:q[c]}:{stringValue:String(q[c])}}})}]}});
+  })});
+  return an;
 }
 /* Lohn und Zuschläge: Ein Monatsblatt kennt nur einen Satz Werte. Der erste Monat bekommt die damals gültigen,
    danach nur Monate, in denen sich etwas geändert hat (Stand am Monatsende). Alle anderen übernehmen per Formel. */
@@ -275,22 +329,29 @@ function jobUebertragen(job,alles){
   if(!Object.keys(s).length&&!Object.keys(J.done).length)return Promise.resolve([]);
   return dateiFinden(job).then(function(id){return id||anlegen(job)}).then(function(datei){
     J=G.jobs[job];
-    var a=aenderungen(job,s,alles),voll=[],land=J.land;
+    var a=aenderungen(job,s,alles),voll=[],land=J.land,zeilen={},stand=job==='Hauptjob'?S.set.land+ZEILEN_STAND:ZEILEN_STAND;
     return blaetter(datei).then(function(b){
       var erster=b.liste[0],vg=vorgaben(job,erster),neu=Object.keys(vg).filter(function(m){return J.set[m]!==JSON.stringify(vg[m])});
       Object.keys(a).forEach(function(m){if(m<erster){a[m].setzen.forEach(function(nr){delete s[nr]});if(a[m].setzen.length)voll.push(monatName(m)+' (Blatt fehlt)');delete a[m]}});
       var ziel=Object.keys(a).concat(neu).sort().pop();
+      if(ziel>b.liste[b.liste.length-1]){J.ueb=0;merken()}   // neue Monate brauchen auch die Formeln der Übersicht
       return (ziel?monateBis(datei,job,b,ziel):Promise.resolve()).then(function(){
+        return job==='Hauptjob'&&J.ueb!==UEB_STAND?uebersichtAb(datei,b).then(function(){J.ueb=UEB_STAND;merken()}):null;
+      }).then(function(){
+        // Monate, in denen die Feiertagszeilen fehlen oder zu einem anderen Bundesland gehören
+        b.liste.forEach(function(m){zeilen[m]=stand;if((alles||(J.zeilen||{})[m]!==stand)&&!a[m])a[m]={setzen:[],loeschen:[]}});
         // Gelöschte Zwischenmonate nicht anfassen
         var ms=Object.keys(a).sort().filter(function(m){
           if(b.monate[m])return true;
           a[m].setzen.forEach(function(nr){delete s[nr]});if(a[m].setzen.length)voll.push(monatName(m)+' (Blatt fehlt)');return false;
         });
-        if(!ms.length)return [];
+        if(!ms.length)return null;
         return lesen(datei,ms.map(function(m){return blatt(monatName(m),'B'+ERSTE+':'+ART[job].ende+LETZTE)})).then(function(t){
-          return ms.reduce(function(d,m,i){return d.concat(blattAnpassen(job,monatName(m),t[i],a[m],s,voll))},[]);
+          var an=ms.reduce(function(d,m,i){return d.concat(blattAnpassen(job,m,b.monate[m].sheetId,t[i],a[m],s,voll))},[]);
+          return an.length?umbauen(datei,an):null;
         });
-      }).then(function(data){
+      }).then(function(){
+        var data=[];
         neu.forEach(function(m){if(b.monate[m])data.push([blatt(monatName(m),'C4'+(job==='Hauptjob'?':F4':'')),[vg[m]]])});
         if(job==='Hauptjob'&&b.feiertage&&J.land!==S.set.land+FT_STAND){land=S.set.land+FT_STAND;data=data.concat(feiertageZellen())}
         return schreiben(datei,data);
@@ -298,7 +359,7 @@ function jobUebertragen(job,alles){
         var q=regelnText(),t=JSON.stringify(q);
         return J.regeln===t?null:api('PATCH',DRIVE+'files/'+datei+'?fields=id',{appProperties:q}).then(function(){J.regeln=t});
       }).then(function(){
-        J.land=land;J.done={};Object.keys(s).forEach(function(nr){J.done[nr]=sig(s[nr])});
+        J.land=land;J.zeilen=zeilen;J.done={};Object.keys(s).forEach(function(nr){J.done[nr]=sig(s[nr])});
         // In übersprungenen Monaten bleibt der Eintrag offen und wird beim nächsten Mal wieder versucht
         J.set={};Object.keys(vg).forEach(function(m){J.set[m]=JSON.stringify(vg[m])});
         merken();return voll;
