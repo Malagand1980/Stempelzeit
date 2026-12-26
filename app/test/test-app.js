@@ -29,6 +29,7 @@ function google(m,url,body,ct){const u=new URL(url),p=u.pathname;log.push(m+' '+
  if(q[2]==='/values:batchUpdate'){w.data.forEach(x=>{const g=rng(d,x.range);x.values.forEach((z,i)=>z.forEach((v,j)=>{const k=A(g.c1+j,g.r1+i);assert(g.c1+j<=g.c2&&g.r1+i<=g.r2,'außerhalb '+x.range);if(w.valueInputOption==='RAW')assert(!String(v).startsWith('='));assert(!/[;,]/.test(String(v))||w.valueInputOption==='RAW');assert(v!=='','leerer Text in '+k);if(v!==null)g.s.cells[k]=v}))});return{}}
  if(q[2]===':batchUpdate'){w.requests.forEach(r=>{if(r.duplicateSheet){const y=r.duplicateSheet,o=d.s.find(s=>s.sheetId===y.sourceSheetId);d.s.splice(y.insertSheetIndex,0,{sheetId:y.newSheetId,title:y.newSheetName,cells:{...o.cells}})}
    else if(r.copyPaste){const y=r.copyPaste;assert(y.destination.endRowIndex<=(sh(d,'Übersicht').rows))}
+   else if(r.updateCells){const y=r.updateCells,s=d.s.find(s=>s.sheetId===y.start.sheetId);assert.equal(y.fields,'userEnteredValue');y.rows.forEach((z,i)=>z.values.forEach((v,j)=>{const k=A(y.start.columnIndex+1+j,y.start.rowIndex+1+i),w=v.userEnteredValue;assert(y.start.rowIndex+i<47);if(!w){delete s.cells[k];return}const x=Object.values(w)[0];assert(x!=='');s.cells[k]=x}))}
    else if(r.appendDimension)sh(d,'Übersicht').rows+=r.appendDimension.length;else assert(r.updateSpreadsheetProperties)});return{}}
  throw Error('unbekannt '+url)}
 const GIS=`window.google={accounts:{oauth2:{hasGrantedAllScopes:()=>!window.keinRecht,revoke:()=>{},initTokenClient:c=>({requestAccessToken:()=>{window.popup();setTimeout(()=>window.abbruch?c.error_callback({type:'popup_closed'}):c.callback({access_token:'T',expires_in:3600}),20)}})}}}`;
@@ -44,7 +45,8 @@ async function geraet(b,opt={}){const c=await b.newContext({viewport:{width:412,
   r.fulfill({status:e?200:404,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:JSON.stringify(e||{})})});
  await p.goto('http://localhost:8123/Stempelzeit/app/');return p}
 const ruhe=p=>p.waitForFunction(()=>!/Verbunden, einen|Wird in/.test(document.getElementById('sync').textContent));
-const zl=(job,blatt)=>{const d=Object.values(dateien).find(x=>x.job===job&&!x.trashed),s=sh(d,blatt),i=job==='Hauptjob'?'L':'J',r=[];for(let k=8;k<=47;k++)if(s.cells['B'+k]||s.cells[i+k])r.push([k,...'BCDE'.split('').map(c=>s.cells[c+k]),s.cells[i+k]]);return r};
+const zl=(job,blatt)=>{const d=Object.values(dateien).find(x=>x.job===job&&!x.trashed),s=sh(d,blatt),i=job==='Hauptjob'?'L':'J',r=[];for(let k=8;k<=47;k++)if((s.cells['B'+k]||s.cells[i+k])&&!/^f/.test(s.cells[i+k]))r.push([k,...'BCDE'.split('').map(c=>s.cells[c+k]),s.cells[i+k]]);return r};
+const ftz=blatt=>{const d=Object.values(dateien).find(x=>x.job==='Hauptjob'&&!x.trashed),c=sh(d,blatt).cells,r=[];for(let k=8;k<=47;k++)if(/^f/.test(c['L'+k]))r.push([k,c['B'+k],c['K'+k]]);return r};
 const kopf=(job,blatt)=>{const d=Object.values(dateien).find(x=>x.job===job&&!x.trashed);return 'CDEF'.split('').map(c=>sh(d,blatt).cells[c+'4'])};
 async function verb(p){await p.click('#gan');await p.click('#gja');await p.waitForFunction(()=>/✓|Mit Google verb|noch nicht|Häkchen|Kein Platz/.test(document.getElementById('gtext').textContent+document.getElementById('sync').textContent)&&!/freiwillig/.test(document.getElementById('gtext').textContent)||/Häkchen|abgebrochen/.test(document.getElementById('gtext').textContent));await ruhe(p)}
 async function eintrag(p,d,a,b){await p.click('#add');await p.fill('#ed',d);await p.fill('#ec',a);await p.fill('#eg',b);await p.click('#esv')}
@@ -74,8 +76,8 @@ const sync=async(p,t)=>{await p.waitForTimeout(1700);await ruhe(p);const s=await
  // 2 still nachtragen, ändern, löschen, Monat wechseln
  const pop=popups;await eintrag(p,'2026-12-03','06:00','14:00');await sync(p,/✓/);assert.equal(popups,pop);assert.equal(zl('Hauptjob','Dezember 2026').length,3);
  await p.click('[data-ed] >> nth=2');await p.fill('#ed','2026-11-30');await p.click('#esv');await sync(p,/✓/);
- assert.equal(zl('Hauptjob','November 2026').length,1);assert.deepEqual(zl('Hauptjob','Dezember 2026').map(x=>x[0]),[9,10]);
- await p.click('[data-id] >> nth=0');await p.click('#yes');await sync(p,/✓/);assert.deepEqual(zl('Hauptjob','Dezember 2026').map(x=>x[0]),[9]);
+ assert.equal(zl('Hauptjob','November 2026').length,1);assert.deepEqual(zl('Hauptjob','Dezember 2026').map(x=>x[0]),[8,9]);
+ await p.click('[data-id] >> nth=0');await p.click('#yes');await sync(p,/✓/);assert.deepEqual(zl('Hauptjob','Dezember 2026').map(x=>x[0]),[8]);
  console.log('ok 2');
  // 2b Bundesland, minutengenau, Pausen: neue Einträge anders, alte bleiben
  const nacht=await p.evaluate(()=>S.days.find(x=>x.date==='2026-12-02').net);
@@ -94,12 +96,26 @@ const sync=async(p,t)=>{await p.waitForTimeout(1700);await ruhe(p);const s=await
  await p.click('[data-id] >> nth=0');await p.click('#yes');await sync(p,/✓/);assert.equal(sh(Object.values(dateien)[0],'Dezember 2026').cells['N'+zn[0]],undefined);
  await p.selectOption('#rd','v');console.log('ok 2b');
  // 3 Zeile ohne ID von Hand bleibt stehen
- const d=Object.values(dateien)[0];Object.assign(sh(d,'Dezember 2026').cells,{B8:46360,C8:.3,D8:.6,K8:'von Hand'});
+ const d=Object.values(dateien)[0];Object.assign(sh(d,'Dezember 2026').cells,{B12:46360,C12:.3,D12:.6,K12:'von Hand'});
  // 4 Urlaub über das Ende der Vorlage hinaus: neue Monate + Übersicht
  await p.click('#uadd');await p.fill('#uf','2028-01-31');await p.fill('#ut','2028-02-02');await p.click('#usv');await sync(p,/✓/);
  assert.equal(zl('Hauptjob','Februar 2028').length,2);assert.equal(sh(d,'Februar 2028').cells.C4,"='Januar 2028'!C4");
  const u=sh(d,'Übersicht').cells;assert.equal(u.B41,'Januar 2028');assert.equal(u.B42,'Februar 2028');assert.equal(u.I42,"='Februar 2028'!J4");
- assert.equal(sh(d,'Dezember 2026').cells.K8,'von Hand');assert.equal(zl('Hauptjob','Dezember 2026').length,2);console.log('ok 4');
+ assert.equal(sh(d,'Dezember 2026').cells.K12,'von Hand');assert.equal(zl('Hauptjob','Dezember 2026').length,2);console.log('ok 4');
+ // 4b Feiertage als eigene Zeilen, nach Datum sortiert; Stempeln am Feiertag überschreibt nichts
+ {const tab=b=>{const c=sh(d,b).cells,r=[];for(let k=8;k<=47;k++)if(c['L'+k])r.push([c['B'+k],c['C'+k]===undefined?'-':Math.round(c['C'+k]*1440),c['K'+k]||'',c['N'+k]===undefined?'':c['N'+k]]);return r};
+  assert.deepEqual(ftz('Januar 2027'),[[8,46388,'Feiertag: Neujahr']]);assert.deepEqual(ftz('Dezember 2026').map(x=>x[2]),['Feiertag: 1. Weihnachtstag']);assert.deepEqual(ftz('Januar 2028'),[]);
+  await p.selectOption('#land','BW');await sync(p,/✓/);assert.deepEqual(ftz('Januar 2027').map(x=>x[2]),['Feiertag: Neujahr','Feiertag: Heilige Drei Könige']);
+  await eintrag(p,'2027-01-06','14:00','17:00');await eintrag(p,'2027-01-06','06:00','10:00');await eintrag(p,'2027-01-04','06:00','14:00');await sync(p,/✓/);
+  assert.deepEqual(tab('Januar 2027').map(x=>x.slice(0,3)),[[46388,'-','Feiertag: Neujahr'],[46391,360,''],[46393,'-','Feiertag: Heilige Drei Könige'],[46393,360,''],[46393,840,'']]);
+  // Bemerkung wandert mit, wenn sich ein Tag davorschiebt
+  sh(d,'Januar 2027').cells.K9='meine Notiz';await p.selectOption('#land','SN');await eintrag(p,'2027-01-02','08:00','12:00');await sync(p,/✓/);
+  const t=tab('Januar 2027');assert.deepEqual(t.map(x=>x.slice(0,3)),[[46388,'-','Feiertag: Neujahr'],[46389,480,''],[46391,360,'meine Notiz'],[46393,360,''],[46393,840,'']]);assert(t[2][3]>0&&t[1][3]===0);
+  // volles Blatt: Einträge gehen vor
+  const merk=await p.evaluate(()=>JSON.stringify(S.days));await p.evaluate(()=>{for(let i=0;i<36;i++)S.days.push({id:5e12+i,date:'2027-01-'+pad(10+i%15),c:300+i,g:310+i,net:10,pay:1});save()});await sync(p,/✓/);
+  assert.equal(tab('Januar 2027').length,40);assert.equal(ftz('Januar 2027').length,0);
+  await p.evaluate(m=>{S.days=JSON.parse(m).filter(x=>x.date<'2027');save();render()},merk);await sync(p,/✓/);assert.deepEqual(ftz('Januar 2027').map(x=>x[0]),[8]);assert.equal(tab('Januar 2027').length,1);
+  console.log('ok 4b')}
  // 5 Lohnänderung
  await p.click('#ot');await p.click('#wage');await p.keyboard.press('Control+A');await p.keyboard.type('22');await sync(p,/✓/);
  const heute=await p.evaluate(()=>monthLabel(realMonth()));assert.equal(kopf('Hauptjob',heute)[0],22);assert.equal(kopf('Hauptjob','Januar 2026')[0],20);console.log('ok 5',heute);
@@ -121,7 +137,7 @@ const sync=async(p,t)=>{await p.waitForTimeout(1700);await ruhe(p);const s=await
  await p.reload();await p.waitForTimeout(200);assert.match(await p.textContent('#sync'),/✓/);await eintrag(p,'2026-12-04','15:00','19:00');assert.match(await sync(p),/1 Änderung ist noch nicht/);
  await p.click('#gjetzt');await p.waitForTimeout(300);await sync(p,/✓/);
  // 8 Fehler mitten beim Schreiben: nichts doppelt
- kaputt={status:500,wann:q=>q.url().includes('values:batchUpdate')};await eintrag(p,'2026-12-07','15:00','19:00');assert.match(await sync(p),/500.*1 Änderung/);kaputt=null;
+ kaputt={status:500,wann:q=>q.url().endsWith(':batchUpdate')};await eintrag(p,'2026-12-07','15:00','19:00');assert.match(await sync(p),/500.*1 Änderung/);kaputt=null;
  await p.click('#gjetzt');await sync(p,/✓/);assert.equal(zl('Minijob','Dezember 2026').filter(x=>x[1]===46363).length,1);console.log('ok 8');
  // 9 abgelaufener Zugang
  kaputt={status:401,wann:()=>true};await eintrag(p,'2026-12-08','15:00','19:00');assert.match(await sync(p),/Jetzt übertragen/);kaputt=null;await p.click('#gjetzt');await sync(p,/✓/);
@@ -130,7 +146,7 @@ const sync=async(p,t)=>{await p.waitForTimeout(1700);await ruhe(p);const s=await
  const st=x=>x.evaluate(()=>JSON.stringify([Object.keys(S.set).sort().map(k=>k+S.set[k]),S.days.map(x=>[x.id,x.date,x.c,x.g,x.net]),S.mdays.map(x=>[x.id,x.date,x.c,x.g]),S.urlaub.map(x=>[x.id,x.date]),S.krank]));
  assert.equal(await st(q2),await st(p));assert.equal(Object.keys(dateien).length,2);
  console.log('Einst.',await q2.evaluate(()=>JSON.stringify([S.set,S.hist])),'alt',await p.evaluate(()=>JSON.stringify([S.set,S.hist])));console.log(await q2.textContent('#gtext'));
- const vor=log.filter(x=>/values:batchUpdate/.test(x)).length;await q2.click('#gjetzt');await sync(q2,/✓/);console.log('ok 10, Schreibzugriffe ohne Änderung:',log.filter(x=>/values:batchUpdate/.test(x)).length-vor);
+ const vor=log.filter(x=>/(:batchUpdate|:batchClear)$/.test(x)).length;await q2.click('#gjetzt');await sync(q2,/✓/);console.log('ok 10, Schreibzugriffe ohne Änderung:',log.filter(x=>/(:batchUpdate|:batchClear)$/.test(x)).length-vor);
  // 11 Tabelle im Papierkorb -> neue mit allem
  Object.values(dateien).forEach(x=>x.trashed=true);await p.click('#gjetzt');await sync(p,/✓/);assert.equal(Object.keys(dateien).length,4);assert(zl('Hauptjob','Februar 2028').length===2);console.log('ok 11');
  // 12 Abbruch, fehlendes Häkchen, trennen
