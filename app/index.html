@@ -572,12 +572,12 @@ Object.keys(f).forEach(function(k){
   };
 });
 /* Änderungen gelten ab heute. Der Stand davor wird einmal pro Tag festgehalten (beim ersten Tastendruck),
-   aber nur, wenn es schon Einträge vor heute gibt: sonst ist es die Ersteinrichtung. */
+   sobald es den ersten Eintrag gibt, auch wenn er von heute ist. Ohne Einträge ist es die Ersteinrichtung. */
 function werte(e){return {wage:+e.wage||0,ot:+e.ot||0,ct:+e.ct||0,uz:+e.uz||0,mw:+e.mw||0,p6:e.p6===undefined?30:+e.p6||0,p9:e.p9===undefined?45:+e.p9||0,mp:e.mp===undefined?1:+e.mp?1:0}}
 function canon(o){return JSON.stringify(o)}
 function lohnMerken(){
   var h=dkey(new Date());
-  if(S.hist[h]||!S.days.concat(S.mdays,S.urlaub,S.krank).some(function(x){return x.date<h}))return;
+  if(S.hist[h]||!S.days.concat(S.mdays,S.urlaub,S.krank).length)return;
   S.hist[h]=werte(S.set);
 }
 function lohnAufraeumen(){var h=dkey(new Date());if(S.hist[h]&&canon(werte(S.hist[h]))===canon(werte(S.set)))delete S.hist[h]}
