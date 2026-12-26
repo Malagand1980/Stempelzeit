@@ -1,7 +1,7 @@
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path'),assert=require('assert');
 const R=path.join(__dirname,'../../');
 const srv=http.createServer((q,a)=>{let p=q.url.split(/[?#]/)[0];if(p.endsWith('/'))p+='index.html';p=p.replace('/Stempelzeit/','');
- try{let b=fs.readFileSync(R+p);if(p==='app/google.js'&&!global.ohneId)b=Buffer.from(b.toString().replace("GOOGLE_CLIENT_ID=''","GOOGLE_CLIENT_ID='test.apps.googleusercontent.com'"));
+ try{let b=fs.readFileSync(R+p);if(p==='app/google.js')b=Buffer.from(b.toString().replace(/GOOGLE_CLIENT_ID='[^']*'/,"GOOGLE_CLIENT_ID='"+(global.ohneId?'':'test.apps.googleusercontent.com')+"'"));
  a.writeHead(200,{'content-type':{html:'text/html',js:'text/javascript',json:'application/json',png:'image/png'}[p.split('.').pop()]||'application/octet-stream'});a.end(b)}catch(e){a.writeHead(404);a.end()}}).listen(8123);
 // ---- nachgebautes Google: nur die Aufrufe, die google.js benutzt
 const MN=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
