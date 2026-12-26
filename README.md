@@ -94,6 +94,13 @@ Diese Datei beschreibt den aktuellen Stand der App, damit in diesem Projekt dire
 }
 ```
 
+## Abgleich Handy und PC
+
+- Läuft nur im Claude-Artifact (Fähigkeiten `db` und `user`), privat pro Claude-Konto. Auf GitHub Pages oder als Datei bleibt alles nur auf dem Gerät.
+- `localStorage` bleibt der Arbeitsstand, Stempeln geht also auch ohne Netz. Abgeglichen wird pro Eintrag, der zuletzt gemeinsame Stand steht in `marcel-stempelzeit-sync-v1`.
+- Beim ersten Abgleich legt die App eine Kopie des bisherigen Stands unter `marcel-stempelzeit-sync-v1-vorher` auf dem Gerät ab.
+- Bei neuen Feldern in Einträgen oder Einstellungen `flach()` und `uebernehmen()` mitziehen.
+
 ## Hinweise für Änderungen
 
 - Gespeicherte Einträge werden bei Regeländerungen **nicht** automatisch neu berechnet. Sie aktualisieren sich erst, wenn man sie mit ✎ neu speichert (Urlaub: löschen und neu eintragen).

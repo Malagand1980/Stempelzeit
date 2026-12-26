@@ -7,6 +7,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png"> 
 <title>Stempelzeit © Marcel Diez</title>
+<meta name="claude:search" content="Zeiterfassung als dunkle Web-App: Kommen und Gehen stempeln, für Hauptjob und Minijob. Rechnet Pausen, Überstunden, Urlaub, Krankheitstage und Bruttolohn pro Monat aus und exportiert nach Excel. Auch: Stempeluhr, Arbeitszeiterfassung, Stundenzettel.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap">
@@ -84,6 +85,7 @@ input:focus{outline:0;border-color:var(--cy);box-shadow:0 0 12px rgba(56,232,255
 .hint{font-size:12px;color:var(--mu);margin:8px 0 0}
 .tag{display:inline-block;font-size:11px;color:var(--am);border:1px solid rgba(255,180,61,.5);border-radius:6px;padding:0 5px;margin-left:6px;font-family:system-ui,sans-serif}
 #xp{margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(255,180,61,.14);color:var(--am);border:1px solid rgba(255,180,61,.45)}
+.copy span{letter-spacing:0;margin-left:8px;color:var(--cy)}
 .copy{text-align:left;font-size:11px;letter-spacing:.08em;color:var(--mu);margin:0 0 6px}
 #xpfad{text-align:center;margin:4px 0 0}#xpfad b{color:var(--tx);font-weight:600}
 #xmsg{font-size:12px;color:var(--mu);margin:6px 0 0;text-align:center;min-height:16px}
@@ -94,7 +96,7 @@ body.mini .haupt-only{display:none}
 </head>
 <body>
 <h1>Stempelzeit</h1>
-<div class="copy">© Marcel Diez</div>
+<div class="copy">© Marcel Diez <span id="sync"></span></div>
 <div id="clk">00:00:00</div>
 
 <div class="seg">
@@ -139,6 +141,7 @@ body.mini .haupt-only{display:none}
     <button id="xp">Nach Excel exportieren</button>
     <p id="xmsg"></p>
     <p class="hint" id="xpfad"></p>
+    <button id="inst" hidden style="margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(56,232,255,.12);color:var(--cy);border:1px solid var(--ln)">Als PC-Programm installieren</button>
   </div>
 </div>
 
@@ -170,7 +173,8 @@ if(S.set.uz===undefined)S.set.uz=30;
 if(S.mopen===undefined)S.mopen=null;
 if(S.mode!=='mini')S.mode='haupt';
 var lastHtml='',pendingId=null,pendingU='';   // pendingU: 'urlaub', 'krank' oder '' (Stempeleintrag)
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function lokalSpeichern(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(ms){lokalSpeichern();syncSpaeter(ms||100)}
 function pad(n){return (n<10?'0':'')+n}
 function hm(m){return pad(Math.floor(m/60))+':'+pad(m%60)}
 function eur(x){return x.toLocaleString('de-DE',{style:'currency',currency:'EUR'})}
@@ -454,7 +458,7 @@ document.getElementById('usv').onclick=function(){
 var f={wage:'wage',ot:'ot',ct:'ct',uz:'uz'};
 Object.keys(f).forEach(function(k){
   var el=document.getElementById(f[k]);el.value=S.set[k];
-  el.oninput=function(){S.set[k]=k=='sh'?el.value:parseFloat(el.value.replace(',','.'))||0;save();render()};
+  el.oninput=function(){S.set[k]=k=='sh'?el.value:parseFloat(el.value.replace(',','.'))||0;save(1000);render()};
 });
 
 /* ---------- Export für Excel ----------
@@ -498,6 +502,151 @@ function csvSpeichern(art,zeilen,nachGehen){
   }
 }
 document.getElementById('xp').onclick=function(){if(isMini())exportMini(false);else exportHaupt(false)};
+
+/* ---------- Abgleich zwischen Handy und PC ----------
+   Läuft nur im Claude-Artifact (Fähigkeiten db + user). Überall sonst bleibt alles wie bisher auf dem Gerät.
+   localStorage bleibt der Arbeitsstand, damit Stempeln auch ohne Netz geht. Jeder Eintrag wird einzeln abgeglichen:
+   data/users/<id>/JJJJ-MM  { i: { d<ID>|m<ID>|u<Datum>|k<Datum>: {…, x:0|1} } }   (x:1 = gelöscht)
+   data/users/<id>/status   { i: { set, open, mopen } }
+   SB merkt sich den zuletzt abgeglichenen Stand. So ist erkennbar, welche Seite etwas geändert hat. */
+var SKEY='marcel-stempelzeit-sync-v1',SB={},SR=null,sIds=null,sCol=null,sBusy=false,sAgain=false,sTimer=null;
+var S_STD=canon({wage:25,ot:25,ct:7.5,sh:'06:00',uz:30});
+function canon(o){if(o===null||typeof o!=='object')return JSON.stringify(o);return '{'+Object.keys(o).sort().map(function(k){return JSON.stringify(k)+':'+canon(o[k])}).join(',')+'}'}
+function syncText(t){document.getElementById('sync').textContent=t}
+function tot(v){return v===undefined||JSON.parse(v).x===1}
+// Lokaler Stand als flache Liste: Schlüssel -> Wert (Text, damit direkt vergleichbar)
+function flach(){
+  var r={};
+  function put(p,x,k,o){o.x=0;r[x.date.slice(0,7)+'/'+p+k]=canon(o)}
+  S.days.forEach(function(x){put('d',x,x.id,{id:x.id,date:x.date,c:x.c,g:x.g,net:x.net,pay:x.pay})});
+  S.mdays.forEach(function(x){put('m',x,x.id,{id:x.id,date:x.date,c:x.c,g:x.g})});
+  S.urlaub.forEach(function(x){put('u',x,x.date,{id:x.id,date:x.date})});
+  S.krank.forEach(function(x){put('k',x,x.date,{id:x.id,date:x.date})});
+  r['status/set']=canon({wage:+S.set.wage||0,ot:+S.set.ot||0,ct:+S.set.ct||0,uz:+S.set.uz||0,sh:S.set.sh||'06:00'});
+  r['status/open']=canon({ts:S.open?S.open.ts:0});
+  r['status/mopen']=canon({ts:S.mopen?S.mopen.ts:0});
+  return r;
+}
+function standard(k,v){return k==='status/set'?v===S_STD:v===canon({ts:0})}
+// Werte von der anderen Seite in den lokalen Stand übernehmen
+function uebernehmen(neu){
+  var ks=Object.keys(neu);if(!ks.length)return;
+  var L={d:'days',m:'mdays',u:'urlaub',k:'krank'};
+  ks.forEach(function(k){
+    var v=JSON.parse(neu[k]),a=k.split('/'),n=a[1];
+    if(a[0]==='status'){
+      if(n==='set')Object.keys(v).forEach(function(q){S.set[q]=v[q]});
+      else S[n]=v.ts?{ts:v.ts}:null;
+      return;
+    }
+    var l=L[n.charAt(0)],feld=(l==='urlaub'||l==='krank')?'date':'id',w=n.slice(1);
+    S[l]=S[l].filter(function(x){return !(String(x[feld])===w&&x.date.slice(0,7)===a[0])});
+    if(v.x!==1){delete v.x;S[l].push(v)}
+  });
+  ['days','mdays','urlaub','krank'].forEach(function(l){S[l].sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:(a.c||0)-(b.c||0)})});
+  Object.keys(f).forEach(function(k){var el=document.getElementById(f[k]);if(el!==document.activeElement)el.value=S.set[k]});
+  lokalSpeichern();render();
+}
+function basisSpeichern(){try{localStorage.setItem(SKEY,JSON.stringify({id:sIds,b:SB}))}catch(e){}}
+// Drei-Wege-Vergleich: lokal (l), gemeinsam (r), zuletzt abgeglichen (b). Ergebnis: was hierher und was hinaus muss
+function vergleichen(){
+  var l=flach(),alle={},rein={},raus={},erst=!Object.keys(SB).length;
+  [l,SR,SB].forEach(function(o){Object.keys(o).forEach(function(k){alle[k]=1})});
+  function zahl(o){return Object.keys(o).filter(function(k){return k.indexOf('status/')&&!tot(o[k])}).length}
+  var mehrHier=erst&&zahl(l)>zahl(SR);
+  Object.keys(alle).forEach(function(k){
+    var a=l[k],r=SR[k],b=SB[k],st=k.indexOf('status/')===0,geaendert;
+    if(tot(a)&&tot(r)){if(r!==undefined)SB[k]=r;return}
+    if(a===r){SB[k]=r;return}
+    if(b===undefined){
+      if(a===undefined){rein[k]=r;return}
+      if(r===undefined){if(!(st&&standard(k,a)))raus[k]=a;return}
+      if(st&&!standard(k,a)&&mehrHier)raus[k]=a;else rein[k]=r;
+      return;
+    }
+    geaendert=tot(a)?!tot(b):a!==b;
+    if(!geaendert){if(r===undefined)raus[k]=a;else rein[k]=r;return}
+    if(a!==undefined)raus[k]=a;
+    else{var t=JSON.parse(r===undefined?b:r);t.x=1;raus[k]=canon(t)}
+  });
+  return {rein:rein,raus:raus};
+}
+function abgleichen(){
+  clearTimeout(sTimer);
+  if(!SR)return;
+  if(sBusy){sAgain=true;return}
+  var v=vergleichen(),docs={};
+  Object.keys(v.rein).forEach(function(k){SB[k]=v.rein[k]});
+  uebernehmen(v.rein);basisSpeichern();
+  Object.keys(v.raus).forEach(function(k){var a=k.split('/');(docs[a[0]]=docs[a[0]]||{})[a[1]]=JSON.parse(v.raus[k])});
+  var liste=Object.keys(docs);
+  if(!liste.length){syncText('✓ Handy und PC abgeglichen');return}
+  sBusy=true;syncText('Wird abgeglichen …');
+  liste.reduce(function(p,d){return p.then(function(){
+    var ref=sCol.doc(d),da=Object.keys(SR).some(function(k){return k.indexOf(d+'/')===0});
+    return (da?ref.update({i:docs[d]}):ref.set({i:docs[d]})).then(function(){
+      Object.keys(docs[d]).forEach(function(n){var k=d+'/'+n;SR[k]=SB[k]=canon(docs[d][n])});basisSpeichern();
+    });
+  })},Promise.resolve()).then(function(){
+    // Während des Schreibens ignorierte Meldungen nachholen: frisch lesen, damit kein veralteter Stand zurückkommt
+    return sAgain?sCol.get().then(function(q){if(bestaetigt(q))SR=lesen(q)}):null;
+  }).then(function(){
+    sBusy=false;sAgain=false;abgleichen();
+  },function(){
+    sBusy=false;
+    syncText('Noch nicht abgeglichen, wird erneut versucht');
+    sTimer=setTimeout(abgleichen,30000);
+  });
+}
+function bestaetigt(q){return !q.metadata.fromCache&&!q.metadata.hasPendingWrites}
+function lesen(q){
+  var neu={};
+  q.docs.forEach(function(d){var i=(d.data()||{}).i||{};Object.keys(i).forEach(function(n){neu[d.id+'/'+n]=canon(i[n])})});
+  return neu;
+}
+function syncSpaeter(ms){if(!SR)return;clearTimeout(sTimer);sTimer=setTimeout(abgleichen,ms)}
+(function(){
+  if(!(window.claude&&window.claude.use))return;
+  Promise.all([window.claude.use('db'),window.claude.use('user')]).then(function(r){
+    var db=r[0],user=r[1];if(!db||!user)return;
+    return user.id().then(function(id){
+      if(!id)return;
+      sIds=id;
+      try{var p=JSON.parse(localStorage.getItem(SKEY)||'null');if(p&&p.id===id&&p.b)SB=p.b}catch(e){}
+      // Vor dem allerersten Abgleich eine Kopie des bisherigen Stands auf dem Gerät behalten
+      try{var vor=localStorage.getItem(KEY);if(vor&&!Object.keys(SB).length&&!localStorage.getItem(SKEY+'-vorher'))localStorage.setItem(SKEY+'-vorher',vor)}catch(e){}
+      syncText('Verbinde …');
+      var uhr=setTimeout(function(){syncText('Keine Verbindung: Einträge sind auf diesem Gerät gespeichert')},10000);
+      sCol=db.collection('data/users/'+id);
+      sCol.onSnapshot(function(q){
+        if(!bestaetigt(q))return;
+        clearTimeout(uhr);
+        if(sBusy)sAgain=true;else{SR=lesen(q);abgleichen()}
+      },function(){clearTimeout(uhr);SR=null;syncText('Abgleich nicht möglich: Einträge sind auf diesem Gerät gespeichert')});
+    });
+  }).catch(function(){});
+})();
+
+/* ---------- Als Programm am PC ----------
+   Der Knopf erscheint nur dort, wo die Claude-Desktop-App das Installieren anbietet. */
+(function(){
+  if(!(window.claude&&window.claude.use))return;
+  var knopf=document.getElementById('inst');
+  window.claude.use('desktop').then(function(dt){
+    if(!dt)return;
+    if(dt.app&&dt.app.dock){                       // läuft schon als Programm: eigenes Symbol setzen
+      var img=new Image();
+      img.onload=function(){try{var c=document.createElement('canvas');c.width=c.height=256;c.getContext('2d').drawImage(img,0,0,256,256);dt.app.dock.setIcon(c.toDataURL('image/png')).catch(function(){})}catch(e){}};
+      img.src='icon.png';
+    }
+    if(!dt.install)return;
+    return dt.install.state().then(function(z){
+      if(z!=='available')return;
+      knopf.hidden=false;
+      knopf.onclick=function(){dt.install.request().then(function(e){if(e==='installed')knopf.hidden=true}).catch(function(){})};
+    });
+  }).catch(function(){});
+})();
 
 render();setInterval(render,1000);
 </script>
