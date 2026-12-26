@@ -67,6 +67,14 @@ const sync=async(p,t)=>{await p.waitForTimeout(1700);await ruhe(p);const s=await
  await p.click('#zumini');await p.keyboard.type('14');assert.equal(await p.evaluate(()=>S.set.mw),14);assert.equal(await p.evaluate(()=>S.set.wage),30);
  await p.click('#mh-haupt');assert.match(await p.textContent('#zumini'),/14,00/);assert.deepEqual(p.fehler,[]);
  global.ohneId=0;console.log('ok 0');
+ // 0b Lohnänderung am Tag des ersten Eintrags: nur der laufende Monat bekommt den neuen Lohn
+ p=await geraet(b);await p.click('#wage');await p.keyboard.type('30');await p.click('#in');await p.click('#out');await verb(p);
+ assert.equal(kopf('Hauptjob','Januar 2026')[0],30);
+ await p.click('#ot');await p.click('#wage');await p.keyboard.press('Control+A');await p.keyboard.type('35');await sync(p,/✓/);
+ assert.equal(kopf('Hauptjob','Januar 2026')[0],30);assert.equal(kopf('Hauptjob','November 2026')[0],undefined);assert.equal(kopf('Hauptjob','Dezember 2026')[0],35);
+ // Tippfehler: alten Wert unter den Einstellungen löschen, dann gilt der neue überall
+ await p.click('[data-h]');await p.click('#yes');await sync(p,/✓/);assert.equal(kopf('Hauptjob','Januar 2026')[0],35);assert.deepEqual(p.fehler,[]);
+ dateien={};console.log('ok 0b');
  // 1 verbinden + anlegen
  p=await geraet(b);await p.click('#wage');await p.keyboard.type('20');
  await eintrag(p,'2026-12-01','05:15','17:00');await eintrag(p,'2026-12-02','22:00','06:00');
