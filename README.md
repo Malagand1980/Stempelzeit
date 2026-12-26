@@ -108,10 +108,17 @@ Diese Datei beschreibt den aktuellen Stand der App, damit in diesem Projekt dire
 
 ## Abgleich Handy und PC
 
-- Läuft nur im Claude-Artifact (Fähigkeiten `db` und `user`), privat pro Claude-Konto. Auf GitHub Pages oder als Datei bleibt alles nur auf dem Gerät.
+- Im Claude-Artifact über dessen Speicher (Fähigkeiten `db` und `user`), privat pro Claude-Konto. Auf GitHub Pages über ein eigenes Firebase-Projekt (siehe unten).
 - `localStorage` bleibt der Arbeitsstand, Stempeln geht also auch ohne Netz. Abgeglichen wird pro Eintrag, der zuletzt gemeinsame Stand steht in `marcel-stempelzeit-sync-v1`.
 - Beim ersten Abgleich legt die App eine Kopie des bisherigen Stands unter `marcel-stempelzeit-sync-v1-vorher` auf dem Gerät ab.
 - Bei neuen Feldern in Einträgen oder Einstellungen `flach()` und `uebernehmen()` mitziehen.
+
+### Über Firebase (GitHub-Pages-Fassung)
+
+- Eigenes Firebase-Projekt mit Google-Anmeldung und Firestore. Regeln: `firestore.rules`, jeder kommt nur an seine eigenen Daten.
+- Einrichtung einmal pro Gerät: `https://malagand1980.github.io/Stempelzeit/#firebase=<firebaseConfig-JSON als Base64url>` öffnen, „Verbinden“ und mit Google anmelden. Die Konfiguration liegt nur auf dem Gerät (`marcel-stempelzeit-firebase`), nicht im Repository.
+- Firestore: `stempelzeit/<uid>/monate/<JJJJ-MM|status>`, gleicher Aufbau wie im Claude-Artifact.
+- Ohne Einrichtungslink bleibt alles nur auf dem Gerät.
 
 ## Hinweise für Änderungen
 
