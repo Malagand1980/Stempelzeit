@@ -7,6 +7,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png"> 
 <title>Stempelzeit © Marcel Diez</title>
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="claude:search" content="Zeiterfassung als dunkle Web-App: Kommen und Gehen stempeln, für Hauptjob und Minijob. Rechnet Pausen, Überstunden, Urlaub, Krankheitstage und Bruttolohn pro Monat aus und exportiert nach Excel. Auch: Stempeluhr, Arbeitszeiterfassung, Stundenzettel.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -85,6 +86,8 @@ input:focus{outline:0;border-color:var(--cy);box-shadow:0 0 12px rgba(56,232,255
 .hint{font-size:12px;color:var(--mu);margin:8px 0 0}
 .tag{display:inline-block;font-size:11px;color:var(--am);border:1px solid rgba(255,180,61,.5);border-radius:6px;padding:0 5px;margin-left:6px;font-family:system-ui,sans-serif}
 #xp{margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(255,180,61,.14);color:var(--am);border:1px solid rgba(255,180,61,.45)}
+#flogin{width:100%;padding:12px;font-size:14px;margin:0 0 12px;background:rgba(56,232,255,.12);color:var(--cy);border:1px solid var(--ln)}
+#fkonto button{font:inherit;padding:4px 8px;border-radius:8px;background:none;color:var(--cy);text-decoration:underline}
 #sync{font-size:13px;color:var(--cy);margin:0 0 8px;min-height:18px}
 .copy{text-align:left;font-size:11px;letter-spacing:.08em;color:var(--mu);margin:0 0 6px}
 #xpfad{text-align:center;margin:4px 0 0}#xpfad b{color:var(--tx);font-weight:600}
@@ -98,6 +101,7 @@ body.mini .haupt-only{display:none}
 <h1>Stempelzeit</h1>
 <div class="copy">© Marcel Diez</div>
 <div id="sync" role="status"></div>
+<button id="flogin" hidden>Mit Google anmelden</button>
 <div id="clk">00:00:00</div>
 
 <div class="seg">
@@ -147,6 +151,7 @@ body.mini .haupt-only{display:none}
     <p id="xmsg"></p>
     <p class="hint" id="xpfad"></p>
     <button id="inst" hidden style="margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(56,232,255,.12);color:var(--cy);border:1px solid var(--ln)">Als PC-Programm installieren</button>
+    <p class="hint" id="fkonto" hidden></p>
   </div>
 </div>
 
@@ -160,6 +165,8 @@ body.mini .haupt-only{display:none}
 <div class="dlg" id="edlg"><div class="box"><p id="etx">Eintrag bearbeiten</p><label>Datum<input id="ed" type="date"></label><div class="row" style="margin:10px 0"><label>Kommen<input id="ec" type="time"></label><label>Gehen<input id="eg" type="time"></label></div><p id="emsg"></p><div class="btns"><button id="eno">Abbrechen</button><button id="esv">Speichern</button></div></div></div>
 
 <div class="dlg" id="udlg"><div class="box"><p id="utx">Urlaub eintragen</p><div class="row" style="margin:10px 0"><label>Von<input id="uf" type="date"></label><label>Bis<input id="ut" type="date"></label></div><p class="hint" id="uhint" style="margin:0 0 10px"></p><p id="umsg"></p><div class="btns"><button id="uno">Abbrechen</button><button id="usv">Speichern</button></div></div></div>
+
+<div class="dlg" id="fdlg"><div class="box"><p>Handy und PC abgleichen</p><p class="hint" style="margin:0 0 12px">Dieses Gerät mit dem Firebase-Projekt „<span id="fproj"></span>“ verbinden? Deine Einträge werden dort gespeichert. Nur weitermachen, wenn du den Link selbst eingerichtet hast.</p><div class="btns"><button id="fno">Abbrechen</button><button id="fja">Verbinden</button></div></div></div>
 
 <script>
 var KEY='marcel-stempelzeit-v1';
@@ -583,7 +590,8 @@ document.getElementById('imf').onchange=function(){
 };
 
 /* ---------- Abgleich zwischen Handy und PC ----------
-   Läuft nur im Claude-Artifact (Fähigkeiten db + user). Überall sonst bleibt alles wie bisher auf dem Gerät.
+   Im Claude-Artifact über dessen Speicher (Fähigkeiten db + user), auf GitHub Pages über ein eigenes Firebase-Projekt.
+   Ohne beides bleibt alles wie bisher auf dem Gerät.
    localStorage bleibt der Arbeitsstand, damit Stempeln auch ohne Netz geht. Jeder Eintrag wird einzeln abgeglichen:
    data/users/<id>/JJJJ-MM  { i: { d<ID>|m<ID>|u<Datum>|k<Datum>: {…, x:0|1} } }   (x:1 = gelöscht)
    data/users/<id>/status   { i: { set, open, mopen, h<Datum>: frühere Werte bis zum Tag davor } }
@@ -662,7 +670,7 @@ function abgleichen(){
   Object.keys(v.raus).forEach(function(k){var a=k.split('/');(docs[a[0]]=docs[a[0]]||{})[a[1]]=JSON.parse(v.raus[k])});
   var liste=Object.keys(docs);
   if(!liste.length){syncText('✓ Handy und PC abgeglichen');return}
-  sBusy=true;syncText('Wird abgeglichen …');
+  sBusy=true;syncText(navigator.onLine===false?'Ohne Netz: Einträge sind auf diesem Gerät gespeichert':'Wird abgeglichen …');
   liste.reduce(function(p,d){return p.then(function(){
     var ref=sCol.doc(d),da=Object.keys(SR).some(function(k){return k.indexOf(d+'/')===0});
     return (da?ref.update({i:docs[d]}):ref.set({i:docs[d]})).then(function(){
@@ -686,37 +694,107 @@ function lesen(q){
   return neu;
 }
 function syncSpaeter(ms){if(!SR)return;clearTimeout(sTimer);sTimer=setTimeout(abgleichen,ms)}
-(function(){
-  // Jeder Ausgang schreibt etwas in die Zeile, damit ein fehlender Abgleich nie unbemerkt bleibt
-  if(!(window.claude&&window.claude.use)){syncText('Nur auf diesem Gerät (nicht in Claude geöffnet)');return}
-  syncText('Verbinde …');
-  var uhr=setTimeout(function(){syncText('Noch keine Verbindung: Einträge sind auf diesem Gerät gespeichert')},10000);
-  function aus(t){clearTimeout(uhr);SR=null;syncText(t)}
-  function grund(e){return e&&(e.code||e.message)?' ('+String(e.code||e.message).slice(0,60)+')':''}
+// Jeder Ausgang schreibt etwas in die Zeile, damit ein fehlender Abgleich nie unbemerkt bleibt
+var sUhr=null,sStop=null;
+function syncWartet(){syncText('Verbinde …');clearTimeout(sUhr);sUhr=setTimeout(function(){syncText('Noch keine Verbindung: Einträge sind auf diesem Gerät gespeichert')},10000)}
+function syncAus(t){clearTimeout(sUhr);clearTimeout(sTimer);SR=null;syncText(t)}
+function grund(e){return e&&(e.code||e.message)?' ('+String(e.code||e.message).slice(0,60)+')':''}
+// Gemeinsamer Teil für beide Speicher: id = Konto, col = Sammlung mit onSnapshot/get/doc(id).set|update
+function syncStart(id,col){
+  sIds=id;SB={};SR=null;sBusy=false;sAgain=false;
+  try{var p=JSON.parse(localStorage.getItem(SKEY)||'null');if(p&&p.id===id&&p.b)SB=p.b}catch(e){}
+  // Vor dem allerersten Abgleich eine Kopie des bisherigen Stands auf dem Gerät behalten
+  try{var vor=localStorage.getItem(KEY);if(vor&&!Object.keys(SB).length&&!localStorage.getItem(SKEY+'-vorher'))localStorage.setItem(SKEY+'-vorher',vor)}catch(e){}
+  sCol=col;
+  return sCol.onSnapshot(function(q){
+    if(!bestaetigt(q))return;   // nur bestätigte Stände zählen
+    clearTimeout(sUhr);
+    if(sBusy)sAgain=true;else{SR=lesen(q);abgleichen()}
+  },function(e){syncAus('Kein Abgleich möglich'+grund(e))});
+}
+// Im Claude-Artifact: Speicher der Claude-App
+if(window.claude&&window.claude.use)(function(){
+  syncWartet();
   Promise.all([window.claude.use('db'),window.claude.use('user')]).then(function(r){
     var db=r[0],user=r[1];
-    if(!db||!user){aus('Kein Abgleich: Speicher nicht verfügbar ('+(db?'Konto':user?'Datenbank':'beides')+')');return}
+    if(!db||!user){syncAus('Kein Abgleich: Speicher nicht verfügbar ('+(db?'Konto':user?'Datenbank':'beides')+')');return}
     return user.id().then(function(id){
-      if(!id){aus('Kein Abgleich: bitte bei Claude anmelden');return}
-      sIds=id;
-      try{var p=JSON.parse(localStorage.getItem(SKEY)||'null');if(p&&p.id===id&&p.b)SB=p.b}catch(e){}
-      // Vor dem allerersten Abgleich eine Kopie des bisherigen Stands auf dem Gerät behalten
-      try{var vor=localStorage.getItem(KEY);if(vor&&!Object.keys(SB).length&&!localStorage.getItem(SKEY+'-vorher'))localStorage.setItem(SKEY+'-vorher',vor)}catch(e){}
-      sCol=db.collection('data/users/'+id);
-      sCol.onSnapshot(function(q){
-        if(!bestaetigt(q))return;   // nur bestätigte Stände zählen
-        clearTimeout(uhr);
-        if(sBusy)sAgain=true;else{SR=lesen(q);abgleichen()}
-      },function(e){aus('Kein Abgleich möglich'+grund(e))});
+      if(!id){syncAus('Kein Abgleich: bitte bei Claude anmelden');return}
+      syncStart(id,db.collection('data/users/'+id));
     });
-  }).catch(function(e){aus('Kein Abgleich möglich'+grund(e))});
+  }).catch(function(e){syncAus('Kein Abgleich möglich'+grund(e))});
+})();
+/* Überall sonst (GitHub Pages): eigenes Firebase-Projekt, falls eingerichtet.
+   Einmal …/#firebase=<firebaseConfig als Base64> öffnen, danach liegt die Konfiguration in FKEY auf dem Gerät.
+   Firestore: stempelzeit/<uid>/monate/<JJJJ-MM|status>, gleicher Aufbau wie oben. */
+else (function(){
+  var FKEY='marcel-stempelzeit-firebase',SDK='https://www.gstatic.com/firebasejs/13.5.1/',geladen=false;
+  function el(id){return document.getElementById(id)}
+  function pruefen(c){
+    return c&&typeof c.apiKey==='string'&&/^[a-z0-9-]{4,40}$/.test(c.projectId)&&/^[a-z0-9-]+\.(firebaseapp\.com|web\.app)$/.test(c.authDomain)
+      ?{apiKey:c.apiKey,authDomain:c.authDomain,projectId:c.projectId,appId:String(c.appId||'')}:null;
+  }
+  function gespeichert(){try{return pruefen(JSON.parse(localStorage.getItem(FKEY)||'null'))}catch(e){return null}}
+  function starten(){
+    var cfg=gespeichert();
+    if(!cfg){syncText('Nur auf diesem Gerät gespeichert');return}
+    syncWartet();
+    Promise.all(['app','auth','firestore'].map(function(n){return import(SDK+'firebase-'+n+'.js')})).then(function(m){
+      geladen=true;
+      var A=m[1],F=m[2],app=m[0].initializeApp(cfg),auth=A.getAuth(app),db=F.getFirestore(app);
+      A.onAuthStateChanged(auth,function(u){
+        if(sStop){sStop();sStop=null}
+        el('flogin').hidden=!!u;el('fkonto').hidden=!u;
+        if(!u){syncAus('Noch nicht angemeldet: Einträge sind nur auf diesem Gerät');return}
+        el('fkonto').textContent='Angemeldet als '+(u.email||u.uid)+' ';
+        var ab=document.createElement('button');ab.textContent='Abmelden';ab.onclick=function(){A.signOut(auth)};el('fkonto').appendChild(ab);
+        syncWartet();
+        var C=F.collection(db,'stempelzeit',u.uid,'monate');
+        sStop=syncStart(u.uid,{
+          onSnapshot:function(n,f){return F.onSnapshot(C,{includeMetadataChanges:true},n,f)},
+          get:function(){return F.getDocsFromServer(C)},
+          doc:function(id){var w=function(d){return F.setDoc(F.doc(C,id),d,{merge:true})};return {set:w,update:w}}
+        });
+      });
+      el('flogin').onclick=function(){
+        A.signInWithPopup(auth,new A.GoogleAuthProvider()).catch(function(e){
+          if(e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request')return;
+          syncText(e.code==='auth/unauthorized-domain'?'Anmeldung nicht möglich: '+location.hostname+' fehlt in Firebase bei „Autorisierte Domains“'
+            :e.code==='auth/popup-blocked'?'Der Browser hat das Anmeldefenster blockiert. Bitte Pop-ups für diese Seite erlauben.'
+            :'Anmeldung nicht möglich'+grund(e));
+        });
+      };
+    }).catch(function(e){syncAus(geladen?'Kein Abgleich möglich'+grund(e):'Ohne Netz: Einträge sind auf diesem Gerät gespeichert')});
+  }
+  window.addEventListener('offline',function(){if(gespeichert())syncText('Ohne Netz: Einträge sind auf diesem Gerät gespeichert')});
+  // Ein fehlgeschlagener import() lässt sich erst nach dem Neuladen wiederholen
+  window.addEventListener('online',function(){if(!gespeichert())return;if(!geladen)location.reload();else if(SR)abgleichen()});
+  var m=/^#firebase=([A-Za-z0-9_-]+)$/.exec(location.hash),neu=null;
+  if(m){
+    try{neu=pruefen(JSON.parse(atob(m[1].replace(/-/g,'+').replace(/_/g,'/'))))}catch(e){}
+    history.replaceState(null,'',location.pathname+location.search);
+    if(!neu){syncText('Der Einrichtungslink ist ungültig');return}
+    var alt=gespeichert();
+    if(!alt||canon(alt)!==canon(neu)){
+      el('fproj').textContent=neu.projectId;el('fdlg').className='dlg on';
+      el('fno').onclick=function(){el('fdlg').className='dlg'};
+      el('fja').onclick=function(){el('fdlg').className='dlg';localStorage.setItem(FKEY,JSON.stringify(neu));if(geladen)location.reload();else starten()};
+    }
+  }
+  starten();
 })();
 
 /* ---------- Als Programm am PC ----------
    Der Knopf erscheint nur dort, wo die Claude-Desktop-App das Installieren anbietet. */
 (function(){
-  if(!(window.claude&&window.claude.use))return;
   var knopf=document.getElementById('inst');
+  if(!(window.claude&&window.claude.use)){          // im Browser: Installieren als App mit eigenem Icon
+    window.addEventListener('beforeinstallprompt',function(e){
+      e.preventDefault();knopf.textContent='Als App installieren';knopf.hidden=false;
+      knopf.onclick=function(){e.prompt();knopf.hidden=true};
+    });
+    return;
+  }
   window.claude.use('desktop').then(function(dt){
     if(!dt)return;
     if(dt.app&&dt.app.dock){                       // läuft schon als Programm: eigenes Symbol setzen
