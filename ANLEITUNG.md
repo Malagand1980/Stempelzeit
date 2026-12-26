@@ -1,6 +1,6 @@
 # Stempelzeit herunterladen und nutzen
 
-Stempelzeit ist eine kleine Web-App fürs Handy: **Kommen** und **Gehen** antippen, die App rundet auf Viertelstunden, zieht die Pause ab und rechnet den Bruttolohn aus. Es gibt einen Hauptjob- und einen Minijob-Bereich, Urlaub und einen Export nach Excel.
+Stempelzeit ist eine kleine Web-App fürs Handy: **Kommen** und **Gehen** antippen, die App rundet auf Viertelstunden, zieht die Pause ab und rechnet den Bruttolohn aus. Es gibt einen Hauptjob- und einen Minijob-Bereich, Urlaub, Krankheitstage und einen Export nach Excel.
 
 Alle Einträge bleiben nur auf deinem eigenen Handy (im Browser gespeichert). Es gibt kein Konto und keinen Server.
 

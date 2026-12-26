@@ -145,8 +145,9 @@ function csvLesen(text, tabelle) {
     if (!t[0] || !dm) continue;
     var e = { id: t[0], j: +dm[3], m: +dm[2], t: +dm[1], kommen: uhrzeit(t[2]), gehen: uhrzeit(t[3]) };
     if (tabelle === 'Hauptjob') {
-      e.urlaub = String(t[4] || '').toLowerCase() === 'urlaub';
-      if (e.urlaub || e.kommen === null || e.gehen === null) { e.kommen = null; e.gehen = null; }
+      var a = String(t[4] || '').toLowerCase();
+      e.frei = a === 'urlaub' ? 'Urlaub' : a === 'krank' ? 'Krank' : '';
+      if (e.frei || e.kommen === null || e.gehen === null) { e.kommen = null; e.gehen = null; }
     } else {
       if (e.kommen === null || e.gehen === null) continue;
       var p = parseInt(t[4], 10);
@@ -194,21 +195,22 @@ function eintragSchreiben(ss, cfg, tabelle, e, st) {
   var werte = ws.getRange(ERSTE_ZEILE, 2, n, cfg.idSpalte - 1).getValues();          // B … ID-Spalte
   var anzeige = ws.getRange(ERSTE_ZEILE, 3, n, 2).getDisplayValues();               // C, D
   var tag = seriell(e.j, e.m, e.t);
-  var art = e.urlaub ? 'Urlaub' : '';
+  var art = e.frei || '';
+  if (art === 'Krank') krankVorbereiten(ws);
   var idIdx = cfg.idSpalte - 2;
   var ziel = -1, i;
 
   // 1. Schon über die App-ID vorhanden?
   for (i = 0; i < n; i++) if (String(werte[i][idIdx]).trim() === e.id) { ziel = i; break; }
 
-  // 2. Von Hand eingetragen (ohne ID): gleicher Tag und gleiche Kommen-Zeit bzw. gleicher Urlaubstag
+  // 2. Von Hand eingetragen (ohne ID): gleicher Tag und gleiche Kommen-Zeit bzw. gleicher Urlaubs-/Krankheitstag
   if (ziel < 0) {
     for (i = 0; i < n; i++) {
       if (String(werte[i][idIdx]).trim() !== '' || datumSeriell(werte[i][0], tz) !== tag) continue;
       var k = zeitAusAnzeige(anzeige[i][0]);
-      if (tabelle === 'Hauptjob' && e.urlaub) {
-        if (werte[i][3] === 'Urlaub') { ziel = i; break; }
-      } else if ((tabelle === 'Minijob' || werte[i][3] !== 'Urlaub') && k !== null && gleich(k, e.kommen)) {
+      if (tabelle === 'Hauptjob' && e.frei) {
+        if (werte[i][3] === e.frei) { ziel = i; break; }
+      } else if ((tabelle === 'Minijob' || (werte[i][3] !== 'Urlaub' && werte[i][3] !== 'Krank')) && k !== null && gleich(k, e.kommen)) {
         ziel = i; break;
       }
     }
@@ -237,6 +239,29 @@ function eintragSchreiben(ss, cfg, tabelle, e, st) {
   ws.getRange(r, 2).setNumberFormat('ddd, dd.mm.yyyy');
   ws.getRange(r, 3, 1, 2).setNumberFormat('hh:mm');
   ws.getRange(r, cfg.idSpalte).setNumberFormat('@').setValue(e.id);
+}
+
+/**
+ * Rüstet ein Hauptjob-Monatsblatt aus einer älteren Vorlage für Krankheitstage nach:
+ * Vertragsstunden × Stundenlohn ohne Zuschlag, Sollstunden ohne Krankheitstage.
+ */
+function krankVorbereiten(ws) {
+  if (ws.getRange('I5').getValue() === 'Krankheitstage') return;
+  ws.getRange('G5:G6').copyTo(ws.getRange('I5:I6'), { formatOnly: true });
+  ws.getRange('I5').setValue('Krankheitstage');
+  ws.getRange('I6').setFormula('=COUNTIF(E8:E47,"Krank")');
+  ws.getRange('D6').setFormula('=(F6-G6-I6)*E4');
+  var j = ws.getRange('J8:J47');
+  j.setFormulas(j.getFormulas().map(function (z, i) {
+    var r = ERSTE_ZEILE + i;
+    return ['=IF(AND(B' + r + '<>"",E' + r + '="Krank"),$E$4*$C$4,' + z[0].slice(1) + ')'];
+  }));
+  ws.getRange('E8:E47').setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireValueInList(['Arbeit', 'Urlaub', 'Krank'], true).setAllowInvalid(false).build());
+  var regeln = ws.getConditionalFormatRules();
+  regeln.unshift(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$E8="Krank"')
+    .setBackground('#FFE4CC').setFontColor('#9A3412').setRanges([ws.getRange('B8:K47')]).build());
+  ws.setConditionalFormatRules(regeln);
 }
 
 function pad(x) { return (x < 10 ? '0' : '') + x; }

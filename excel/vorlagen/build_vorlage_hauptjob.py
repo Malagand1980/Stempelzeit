@@ -99,21 +99,22 @@ def month_sheet(y, m, prev):
 
     # Kennzahlen Zeile 5/6
     lab = {'C5':'Arbeitsstd. gesamt','D5':'Sollstunden','F5':'Arbeitstage (Mo–Fr ohne Feiertage)',
-           'G5':'Urlaubstage','H5':'Überstunden mit Zuschlag','J5':'davon Urlaub'}
+           'G5':'Urlaubstage','H5':'Überstunden mit Zuschlag','I5':'Krankheitstage','J5':'davon Urlaub'}
     for c,t in lab.items():
         ws[c] = t
     ws['E5'] = '=IF(E6<0,"fehlende Stunden","Mehrstunden")'
-    for c in ('C5','D5','E5','F5','G5','H5','J5'):
+    for c in ('C5','D5','E5','F5','G5','H5','I5','J5'):
         ws[c].font = font(10, col='595959'); ws[c].alignment = Alignment(horizontal='center', vertical='bottom', wrap_text=True)
     ws.row_dimensions[5].height = 30
     ws['C6'] = f'=SUM(H{FIRST}:H{LAST})'
     ws['F6'] = '=NETWORKDAYS(B4,EOMONTH(B4,0),Feiertage)'
     ws['G6'] = f'=COUNTIF(E{FIRST}:E{LAST},"Urlaub")'
-    ws['D6'] = '=(F6-G6)*E4'
+    ws['I6'] = f'=COUNTIF(E{FIRST}:E{LAST},"Krank")'
+    ws['D6'] = '=(F6-G6-I6)*E4'
     ws['E6'] = '=C6-D6'
     ws['H6'] = f'=SUM(I{FIRST}:I{LAST})'
     ws['J6'] = f'=SUMIFS(J{FIRST}:J{LAST},E{FIRST}:E{LAST},"Urlaub")'
-    for c,fmt in {'C6':HRS,'D6':HRS,'E6':HRS,'F6':'0','G6':'0','H6':HRS,'J6':EUR}.items():
+    for c,fmt in {'C6':HRS,'D6':HRS,'E6':HRS,'F6':'0','G6':'0','I6':'0','H6':HRS,'J6':EUR}.items():
         ws[c].number_format = fmt; ws[c].font = font(16, col=NAVY); ws[c].alignment = Alignment(horizontal='center')
     ws['E6'].font = font(16, col='43A3E5')
     ws['J6'].font = font(14, col='7030A0')
@@ -133,13 +134,13 @@ def month_sheet(y, m, prev):
         kM = f'ROUND({C}*1440,0)'; gM = f'ROUND({D}*1440,0)'
         kR = f'({kM}-MOD({kM},15)+IF(MOD({kM},15)>=5,15,0))'
         gR = f'({gM}+IF({D}<{C},1440,0)-MOD({gM},15)+IF(MOD({gM},15)>=11,15,0))'
-        ws[f'M{r}'] = f'=IF(OR(E{r}="Urlaub",B{r}="",COUNT({C}:{D})<2),0,MAX(0,{gR}-{kR}))'
+        ws[f'M{r}'] = f'=IF(OR(E{r}="Urlaub",E{r}="Krank",B{r}="",COUNT({C}:{D})<2),0,MAX(0,{gR}-{kR}))'
         ws[f'O{r}'] = f'=MIN(M{r},{pf(f"M{r}")})'
         ws[f'F{r}'] = f'=M{r}/60'
         ws[f'G{r}'] = f'=O{r}/60'
         ws[f'H{r}'] = f'=(M{r}-O{r})/60'
         ws[f'I{r}'] = f'=MAX(0,M{r}-O{r}-$E$4*60)/60'
-        ws[f'J{r}'] = f'=IF(B{r}="",0,IF(E{r}="Urlaub",$E$4*$C$4*(1+$F$4),(H{r}-I{r})*$C$4+I{r}*$C$4*(1+$D$4)))'
+        ws[f'J{r}'] = f'=IF(B{r}="",0,IF(E{r}="Krank",$E$4*$C$4,IF(E{r}="Urlaub",$E$4*$C$4*(1+$F$4),(H{r}-I{r})*$C$4+I{r}*$C$4*(1+$D$4))))'
         fill = PatternFill('solid', fgColor=STRIPE if r % 2 == 0 else 'FFFFFF')
         for col in 'BCDEFGHIJK':
             c = ws[f'{col}{r}']; c.fill = fill; c.border = box; c.font = font(12)
@@ -157,8 +158,8 @@ def month_sheet(y, m, prev):
     dv_t = DataValidation(type='time', operator='between', formula1='0', formula2='0.999305555555556',
                           showErrorMessage=True, errorTitle='Uhrzeit', error='Bitte eine Uhrzeit wie 06:00 eingeben.')
     dv_t.add(f'C{FIRST}:D{LAST}')
-    dv_a = DataValidation(type='list', formula1='"Arbeit,Urlaub"', allow_blank=True, showErrorMessage=True,
-                          errorTitle='Art', error='Bitte „Arbeit“ oder „Urlaub“ wählen (leer = Arbeit).')
+    dv_a = DataValidation(type='list', formula1='"Arbeit,Urlaub,Krank"', allow_blank=True, showErrorMessage=True,
+                          errorTitle='Art', error='Bitte „Arbeit“, „Urlaub“ oder „Krank“ wählen (leer = Arbeit).')
     dv_a.add(f'E{FIRST}:E{LAST}')
     dv_d = DataValidation(type='date', operator='between', formula1='$B$4', formula2='EOMONTH($B$4,0)',
                           showErrorMessage=True, errorTitle='Datum', error='Das Datum muss in diesem Monat liegen.')
@@ -166,6 +167,8 @@ def month_sheet(y, m, prev):
     for d in (dv_t, dv_a, dv_d): ws.add_data_validation(d)
 
     rng = f'B{FIRST}:K{LAST}'
+    ws.conditional_formatting.add(rng, FormulaRule(formula=[f'$E{FIRST}="Krank"'],
+        fill=PatternFill('solid', fgColor='FFE4CC', bgColor='FFE4CC'), font=Font(color='9A3412')))
     ws.conditional_formatting.add(rng, FormulaRule(formula=[f'$E{FIRST}="Urlaub"'],
         fill=PatternFill('solid', fgColor='E9D5FF', bgColor='E9D5FF'), font=Font(color='5B21B6')))
     ws.conditional_formatting.add(f'B{FIRST}:B{LAST}', FormulaRule(formula=[f'AND($B{FIRST}<>"",COUNTIF(Feiertage,$B{FIRST})>0)'],
@@ -243,9 +246,9 @@ lines = [
  ('', None),
  ('Eintragen', font(13, True, NAVY)),
  ('• Pro Monat ein Blatt („Januar 2026“ …), gleich benannt wie in der Minijob-Tabelle.', None),
- ('• Blau = Eingabe: Datum, Kommen, Gehen, Art (leer oder „Arbeit“ / „Urlaub“), Bemerkung. Alles andere rechnet von selbst.', None),
+ ('• Blau = Eingabe: Datum, Kommen, Gehen, Art (leer oder „Arbeit“ / „Urlaub“ / „Krank“), Bemerkung. Alles andere rechnet von selbst.', None),
  ('• Kommen und Gehen dürfen die echten Stempelzeiten sein (z. B. 05:13). Gerechnet wird mit den gerundeten Zeiten.', None),
- ('• Urlaub: Datum eintragen, Art „Urlaub“, Kommen/Gehen leer lassen.', None),
+ ('• Urlaub: Datum eintragen, Art „Urlaub“, Kommen/Gehen leer lassen. Krankheitstag genauso mit Art „Krank“.', None),
  ('• Zuerst im Blatt „Januar 2026“ die gelben Felder oben mit deinen Werten füllen (Stundenlohn, Überstd.-Zuschlag, Vertrag Std./Tag, Urlaubszuschlag) und unten auf diesem Blatt Name und Firma eintragen.', None),
  ('• Grüne Werte oben (Lohn, Zuschlag, Vertrag, Urlaubszuschlag) kommen vom Vormonat. Bei einer Änderung im betreffenden Monat überschreiben.', None),
  ('', None),
@@ -256,10 +259,11 @@ lines = [
  ('• Pause nach gerundeter Anwesenheit: bis 6 Std. keine, über 6 bis 9 Std. 30 Min., über 9 Std. 45 Min. Jeder Eintrag wird für sich gerechnet (wie in der App).', None),
  ('• Lohn: bis zu den Vertragsstunden (z. B. 7,5 Std.) netto pro Eintrag Stundenlohn, darüber Überstunden mit Zuschlag.', None),
  ('• Urlaubstag: Vertragsstunden × Stundenlohn × (1 + Urlaubszuschlag). Urlaub zählt zum Brutto, nicht zu den Arbeitsstunden.', None),
+ ('• Krankheitstag: Vertragsstunden × Stundenlohn, ohne Zuschlag. Zählt zum Brutto, nicht zu den Arbeitsstunden.', None),
  ('• Feiertage (Baden-Württemberg, Mo–Fr) werden automatisch mit Vertragsstunden × Stundenlohn bezahlt (oben „Feiertagsvergütung“) und zählen wie Urlaub nicht zu den Arbeitsstunden. Anderes Bundesland: Blatt „Feiertage“ anpassen.', None),
- ('• Sollstunden = (Werktage Mo–Fr ohne Feiertage − Urlaubstage) × Vertragsstunden.', None),
+ ('• Sollstunden = (Werktage Mo–Fr ohne Feiertage − Urlaubstage − Krankheitstage) × Vertragsstunden.', None),
  ('• Die Rundungs- und Pausenregeln sind auf eine bestimmte Firma zugeschnitten. Wenn bei dir andere gelten, rechnen App und Tabelle anders als deine Lohnabrechnung.', None),
- ('• Farben: Urlaub violett, Feiertag orange, Wochenende rotes Datum.', None),
+ ('• Farben: Urlaub violett, Krank hellorange, Feiertag orange, Wochenende rotes Datum.', None),
  ('', None),
  ('Import aus der Stempelzeit-App', font(13, True, NAVY)),
  ('• Die App speichert über „Nach Excel exportieren“ eine Datei Hauptjob_….csv. Lege sie in denselben Ordner wie diese Excel-Datei (oder in einen Unterordner „Hauptjob“ daneben).', None),
