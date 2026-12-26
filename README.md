@@ -94,6 +94,11 @@ Diese Datei beschreibt den aktuellen Stand der App, damit in diesem Projekt dire
 }
 ```
 
+## Export-Datei einlesen
+
+- Liest `Hauptjob_*.csv` und `Minijob_*.csv` zurück in die App, z. B. beim Wechsel des Geräts oder Browsers. Vorhandene Einträge bleiben unverändert, doppelt kommt nichts.
+- Der Verdienst wird mit den aktuellen Einstellungen berechnet, also vorher den Stundenlohn prüfen.
+
 ## Abgleich Handy und PC
 
 - Läuft nur im Claude-Artifact (Fähigkeiten `db` und `user`), privat pro Claude-Konto. Auf GitHub Pages oder als Datei bleibt alles nur auf dem Gerät.

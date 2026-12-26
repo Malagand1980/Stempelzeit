@@ -140,6 +140,8 @@ body.mini .haupt-only{display:none}
   <button class="haupt-only" id="kadd" style="margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(255,140,70,.14);color:#ffc79a;border:1px solid var(--ln)">🤒 Krank</button>
   <div>
     <button id="xp">Nach Excel exportieren</button>
+    <button id="im" style="margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(56,232,255,.08);color:var(--mu);border:1px solid var(--ln)">Export-Datei einlesen</button>
+    <input id="imf" type="file" accept=".csv,text/csv,text/plain,text/comma-separated-values" multiple hidden>
     <p id="xmsg"></p>
     <p class="hint" id="xpfad"></p>
     <button id="inst" hidden style="margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(56,232,255,.12);color:var(--cy);border:1px solid var(--ln)">Als PC-Programm installieren</button>
@@ -503,6 +505,46 @@ function csvSpeichern(art,zeilen,nachGehen){
   }
 }
 document.getElementById('xp').onclick=function(){if(isMini())exportMini(false);else exportHaupt(false)};
+
+/* ---------- Export-Datei einlesen ----------
+   Holt Einträge aus Hauptjob_*.csv / Minijob_*.csv zurück, z. B. beim Wechsel auf ein anderes Gerät oder einen anderen Browser.
+   Vorhandene Einträge werden nie überschrieben. Der Verdienst wird mit den aktuellen Einstellungen berechnet. */
+function csvEinlesen(text){
+  var z=String(text).replace(/^\ufeff/,'').split(/\r?\n/),kopf=(z[0]||'').split(';').map(function(q){return q.trim()});
+  var mini=kopf[4]==='Pausenabzug',erg={neu:0,da:0};
+  if(kopf[0]!=='ID'||kopf[1]!=='Datum'||!(mini||kopf[4]==='Art'))return null;
+  z.slice(1).forEach(function(zeile){
+    var t=zeile.split(';').map(function(q){return q.trim()}),d=/^(\d\d)\.(\d\d)\.(\d{4})$/.exec(t[1]||'');
+    if(!/^\d+$/.test(t[0])||!d)return;
+    var id=+t[0],date=d[3]+'-'+d[2]+'-'+d[1],art=(t[4]||'').toLowerCase();
+    var frei=mini?'':art==='urlaub'?'urlaub':art==='krank'?'krank':'';
+    if(frei){
+      if(S.urlaub.concat(S.krank).some(function(x){return x.date===date})){erg.da++;return}
+      S[frei].push({id:id,date:date});erg.neu++;return;
+    }
+    var hhmm=/^([01]\d|2[0-3]):[0-5]\d$/;
+    if(!hhmm.test(t[2])||!hhmm.test(t[3]))return;
+    var c=tm(t[2]),g=tm(t[3]);if(g<c)g+=1440;
+    var l=mini?S.mdays:S.days;
+    if(l.some(function(x){return x.id===id||(x.date===date&&x.c===c&&x.g===g)})){erg.da++;return}
+    var e={id:id,date:date,c:c,g:g};
+    if(!mini){var q=calc(c,g);e.net=q.net;e.pay=q.pay}
+    l.push(e);erg.neu++;
+  });
+  [S.days,S.mdays,S.urlaub,S.krank].forEach(function(l){l.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:(a.c||0)-(b.c||0)})});
+  return erg;
+}
+document.getElementById('im').onclick=function(){document.getElementById('imf').click()};
+document.getElementById('imf').onchange=function(){
+  var el=this,msg=document.getElementById('xmsg'),fs=[].slice.call(el.files);if(!fs.length)return;
+  Promise.all(fs.map(function(x){return x.text()})).then(function(texte){
+    var neu=0,da=0,falsch=0;
+    texte.forEach(function(t){var e=csvEinlesen(t);if(e){neu+=e.neu;da+=e.da}else falsch++});
+    save();render();
+    msg.textContent=neu+' Einträge übernommen'+(da?', '+da+' waren schon da':'')+(neu?' (berechnet mit '+eur(+S.set.wage||0)+' Stundenlohn)':'')+(falsch?'. '+falsch+' Datei(en) sind kein Stempelzeit-Export':'')+'.';
+  }).catch(function(){msg.textContent='Datei konnte nicht gelesen werden.'});
+  el.value='';
+};
 
 /* ---------- Abgleich zwischen Handy und PC ----------
    Läuft nur im Claude-Artifact (Fähigkeiten db + user). Überall sonst bleibt alles wie bisher auf dem Gerät.
