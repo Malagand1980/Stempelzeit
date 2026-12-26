@@ -16,11 +16,12 @@ var GKEY='stempelzeit-app-google-v1',SCOPE='https://www.googleapis.com/auth/driv
 var DRIVE='https://www.googleapis.com/drive/v3/',UPLOAD='https://www.googleapis.com/upload/drive/v3/files',SHEETS='https://sheets.googleapis.com/v4/spreadsheets/';
 var XLSX='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 var ERSTE=8,LETZTE=47,UEB='Übersicht';
+// Hauptjob-Spalte N (versteckt): Pause in Minuten aus der App. Ist sie gefüllt, rechnet die Zeile mit den genauen Zeiten.
 // Aufbau der Tabellen wie in excel/vorlagen/build_vorlage_*.py und google-sheets/Stempelzeit.gs
 var ART={
-  Hauptjob:{id:'L',breite:11,rest:'K',vorgaben:['C4','D4','E4','F4'],uebErste:17,
+  Hauptjob:{id:'L',idx:10,breite:13,ende:'N',rest:'K',vorgaben:['C4','D4','E4','F4'],uebErste:17,
     ueb:[['D','C6'],['E','D6'],['F','E6'],['G','H6'],['H','G6'],['I','J4']]},
-  Minijob:{id:'J',breite:9,rest:'I',vorgaben:['C4','D4','E4'],uebErste:26,
+  Minijob:{id:'J',idx:8,breite:9,ende:'J',rest:'I',vorgaben:['C4','D4','E4'],uebErste:26,
     ueb:[['D','C6'],['E','F6'],['F','H4'],['G','G6'],['H','H6']]}
 };
 var JOBS=['Hauptjob','Minijob'];
@@ -28,7 +29,7 @@ var G=leer(),token=null,ablauf=0,laeuft=false,nochmal=false,uhr=null;
 try{var p=JSON.parse(localStorage.getItem(GKEY)||'null');if(p&&p.jobs)G=p}catch(e){}
 
 function leer(){return {an:false,mail:'',jobs:{Hauptjob:neuerJob(),Minijob:neuerJob()}}}
-function neuerJob(){return {datei:'',done:{},set:{}}}
+function neuerJob(){return {datei:'',done:{},set:{},land:null,regeln:''}}
 function merken(){try{localStorage.setItem(GKEY,JSON.stringify(G))}catch(e){}}
 function el(id){return document.getElementById(id)}
 function melden(t){el('sync').textContent=t;el('gtext').textContent=t}
@@ -85,8 +86,8 @@ function schreiben(datei,liste,formeln){
 }
 function umbauen(datei,anfragen){return api('POST',SHEETS+datei+':batchUpdate',{requests:anfragen})}
 function suchen(job){
-  return api('GET',DRIVE+'files?orderBy=createdTime&fields=files(id)&q='+encodeURIComponent(
-    "trashed=false and appProperties has { key='stempelzeit' and value='"+job+"' }")).then(function(r){return r.files.length?r.files[0].id:''});
+  return api('GET',DRIVE+'files?orderBy=createdTime&fields=files(id,appProperties)&q='+encodeURIComponent(
+    "trashed=false and appProperties has { key='stempelzeit' and value='"+job+"' }")).then(function(r){return r.files[0]||null});
 }
 function anlegen(job){
   return fetch('vorlagen/'+job+'.xlsx').then(function(a){if(!a.ok)throw fehler('netz');return a.blob()},function(){throw fehler('netz')}).then(function(x){
@@ -102,7 +103,8 @@ function anlegen(job){
 // Datei des Jobs finden. Gelöschte oder in den Papierkorb gelegte Tabellen gelten als nicht vorhanden.
 function dateiFinden(job){
   var J=G.jobs[job];
-  function neu(){return suchen(job).then(function(id){G.jobs[job]=neuerJob();G.jobs[job].datei=id;merken();return id})}
+  // fund: Zusatzangaben an der Datei, nur für das Übernehmen auf einem neuen Handy
+  function neu(){return suchen(job).then(function(d){G.jobs[job]=neuerJob();if(d){G.jobs[job].datei=d.id;fund[job]=d.appProperties||{}}merken();return d?d.id:''})}
   if(!J.datei)return neu();
   return api('GET',DRIVE+'files/'+J.datei+'?fields=id,trashed').then(function(d){return d.trashed?neu():d.id},function(e){if(e.code==='fehlt')return neu();throw e});
 }
@@ -117,6 +119,7 @@ function blaetter(datei){
       var q=s.properties,m=monatAus(q.title);
       if(m){b.monate[m]=q;b.liste.push(m)}
       if(q.title===UEB)b.ueb=q;
+      if(q.title==='Feiertage')b.feiertage=q;
     });
     b.liste.sort();
     if(!b.liste.length)throw fehler('google','In der Tabelle gibt es kein Monatsblatt mehr');
@@ -130,7 +133,7 @@ function monateBis(datei,job,b,m){
   var cfg=ART[job],neu=shiftMonth(letzter,1),alt=monatName(letzter),name=monatName(neu),vor=b.monate[letzter];
   var id=1+Math.floor(Math.random()*2e9),a=neu.split('-');
   return umbauen(datei,[{duplicateSheet:{sourceSheetId:vor.sheetId,insertSheetIndex:vor.index+1,newSheetId:id,newSheetName:name}}]).then(function(){
-    return api('POST',SHEETS+datei+'/values:batchClear',{ranges:[blatt(name,'B8:E47'),blatt(name,cfg.rest+'8:'+cfg.id+'47')]});
+    return api('POST',SHEETS+datei+'/values:batchClear',{ranges:[blatt(name,'B8:E47'),blatt(name,cfg.rest+'8:'+cfg.id+'47')].concat(cfg.ende!==cfg.id?[blatt(name,cfg.ende+'8:'+cfg.ende+'47')]:[])});
   }).then(function(){
     return schreiben(datei,[[blatt(name,'B4'),[[seriell(a[0]+'-'+a[1]+'-01')]]]]);
   }).then(function(){
@@ -161,19 +164,19 @@ function uebersicht(datei,cfg,u,name){
 // Tageszahl wie in Google Sheets, unabhängig von Zeitzonen
 function seriell(d){var a=d.split('-');return Math.round((Date.UTC(+a[0],+a[1]-1,+a[2])-Date.UTC(1899,11,30))/864e5)}
 function ausSeriell(n){return new Date(Date.UTC(1899,11,30)+n*864e5).toISOString().slice(0,10)}
-// Soll-Stand eines Jobs: ID -> {m: Monat, z: [Datum, Kommen, Gehen, Art bzw. Pause]}
+// Soll-Stand eines Jobs: ID -> {m: Monat, z: [Datum, Kommen, Gehen, Art bzw. Pause], p: Pause (nur Hauptjob)}
 function soll(job){
   var r={};
-  function put(x,c,g,e){r[x.id]={m:x.date.slice(0,7),z:[seriell(x.date),c,g,e]}}
+  function put(x,c,g,e,p){r[x.id]={m:x.date.slice(0,7),z:[seriell(x.date),c,g,e],p:p}}
   if(job==='Minijob')S.mdays.forEach(function(x){put(x,x.c/1440,x.g%1440/1440,miniInfo(x).abzug||'')});
   else{
-    S.days.forEach(function(x){put(x,x.c/1440,x.g%1440/1440,'')});
-    S.urlaub.forEach(function(x){put(x,'','','Urlaub')});
-    S.krank.forEach(function(x){put(x,'','','Krank')});
+    S.days.forEach(function(x){put(x,x.c/1440,x.g%1440/1440,'',x.g-x.c-x.net)});
+    S.urlaub.forEach(function(x){put(x,'','','Urlaub','')});
+    S.krank.forEach(function(x){put(x,'','','Krank','')});
   }
   return r;
 }
-function sig(e){return e.m+JSON.stringify(e.z)}
+function sig(e){return e.m+JSON.stringify([e.z,e.p])}
 // Was seit der letzten Übertragung neu, geändert oder gelöscht ist: Monat -> {setzen:[ID], loeschen:[ID]}
 function aenderungen(job,s,alles){
   var done=G.jobs[job].done,r={};
@@ -198,25 +201,27 @@ function gleich(a,b){
 // Zellen eines Monatsblatts an den Soll-Stand anpassen. Zeilen ohne App-ID (von Hand) bleiben unberührt,
 // außer sie haben denselben Tag und dieselbe Kommen-Zeit bzw. dieselbe Art.
 function blattAnpassen(job,name,zeilen,auf,s,voll){
-  var cfg=ART[job],id=cfg.breite-1,data=[],z=[],i;
+  var cfg=ART[job],id=cfg.idx,pn=cfg.ende!==cfg.id?cfg.breite-1:0,data=[],z=[],i;
   for(i=0;i<=LETZTE-ERSTE;i++){z[i]=(zeilen[i]||[]).slice();while(z[i].length<cfg.breite)z[i].push('')}
   function finde(f){for(var k=0;k<z.length;k++)if(f(z[k]))return k;return -1}
   function idVon(q){return String(q[id]).trim()}
   auf.loeschen.forEach(function(nr){
     var k=finde(function(q){return idVon(q)===nr});if(k<0)return;
     data.push([blatt(name,'B'+(ERSTE+k)+':E'+(ERSTE+k)),[['','','','']]],[blatt(name,cfg.rest+(ERSTE+k)+':'+cfg.id+(ERSTE+k)),[['','']]]);
+    if(pn)data.push([blatt(name,cfg.ende+(ERSTE+k)),[['']]]);
     z[k]=z[k].map(function(){return ''});
   });
   auf.setzen.forEach(function(nr){
     var e=s[nr].z;
     var k=finde(function(q){return idVon(q)===nr});
     if(k<0)k=finde(function(q){return !idVon(q)&&q[0]===e[0]&&(e[1]===''?q[3]===e[3]:q[1]!==''&&gleich(q[1],e[1]))});
-    if(k<0)k=finde(function(q){return !idVon(q)&&q[0]===''&&q[1]===''&&q[2]===''&&q[cfg.breite-2]===''});
+    if(k<0)k=finde(function(q){return !idVon(q)&&q[0]===''&&q[1]===''&&q[2]===''&&q[id-1]===''});
     if(k<0){voll.push(name);delete s[nr];return}
     var r=ERSTE+k,da=e.every(function(w,n){return gleich(z[k][n],w)});
     if(!da)data.push([blatt(name,'B'+r+':E'+r),[e]]);
+    if(pn&&!gleich(z[k][pn],s[nr].p))data.push([blatt(name,cfg.ende+r),[[s[nr].p]]]);
     if(idVon(z[k])!==nr)data.push([blatt(name,cfg.id+r),[[nr]]]);
-    e.forEach(function(w,n){z[k][n]=w});z[k][id]=nr;
+    e.forEach(function(w,n){z[k][n]=w});z[k][id]=nr;if(pn)z[k][pn]=s[nr].p;
   });
   return data;
 }
@@ -233,13 +238,27 @@ function vorgaben(job,erster){
   return r;
 }
 
+// Feiertage des gewählten Bundeslands für zehn Jahre in das Blatt „Feiertage“ (Bereich A2:A200)
+function feiertageZellen(){
+  var z=[],y,t;
+  for(y=2026;y<2036;y++){t=feiertage(y);Object.keys(t).sort().forEach(function(d){z.push([seriell(d),t[d]])})}
+  while(z.length<199)z.push(['','']);
+  return [["'Feiertage'!B1",[['Feiertag ('+(landName()||'bundesweit')+')']]],["'Feiertage'!A2:B200",z]];
+}
+// Bundesland, Rundung und Pausen stehen als Zusatzangabe an der Datei, damit ein neues Handy sie wiederfindet (Google: höchstens 124 Zeichen)
+function regelnText(){
+  var alt=Object.keys(S.hist).sort().slice(-5).map(function(k){var e=werte(S.hist[k]);return k+':'+e.p6+'/'+e.p9});
+  return {regeln:[S.set.land,S.set.rd,S.set.p6+'/'+S.set.p9].join('|'),pausen:alt.join(',')};
+}
+var fund={};
+
 /* ---------- Übertragen ---------- */
 function jobUebertragen(job,alles){
   var s=soll(job),J=G.jobs[job];
   if(!Object.keys(s).length&&!Object.keys(J.done).length)return Promise.resolve([]);
   return dateiFinden(job).then(function(id){return id||anlegen(job)}).then(function(datei){
     J=G.jobs[job];
-    var a=aenderungen(job,s,alles),voll=[];
+    var a=aenderungen(job,s,alles),voll=[],land=J.land;
     return blaetter(datei).then(function(b){
       var erster=b.liste[0],vg=vorgaben(job,erster),neu=Object.keys(vg).filter(function(m){return J.set[m]!==JSON.stringify(vg[m])});
       Object.keys(a).forEach(function(m){if(m<erster){a[m].setzen.forEach(function(nr){delete s[nr]});if(a[m].setzen.length)voll.push(monatName(m)+' (Blatt fehlt)');delete a[m]}});
@@ -251,14 +270,18 @@ function jobUebertragen(job,alles){
           a[m].setzen.forEach(function(nr){delete s[nr]});if(a[m].setzen.length)voll.push(monatName(m)+' (Blatt fehlt)');return false;
         });
         if(!ms.length)return [];
-        return lesen(datei,ms.map(function(m){return blatt(monatName(m),'B'+ERSTE+':'+ART[job].id+LETZTE)})).then(function(t){
+        return lesen(datei,ms.map(function(m){return blatt(monatName(m),'B'+ERSTE+':'+ART[job].ende+LETZTE)})).then(function(t){
           return ms.reduce(function(d,m,i){return d.concat(blattAnpassen(job,monatName(m),t[i],a[m],s,voll))},[]);
         });
       }).then(function(data){
         neu.forEach(function(m){if(b.monate[m])data.push([blatt(monatName(m),'C4'+(job==='Hauptjob'?':F4':'')),[vg[m]]])});
+        if(job==='Hauptjob'&&b.feiertage&&J.land!==S.set.land){land=S.set.land;data=data.concat(feiertageZellen())}
         return schreiben(datei,data);
       }).then(function(){
-        J.done={};Object.keys(s).forEach(function(nr){J.done[nr]=sig(s[nr])});
+        var q=regelnText(),t=JSON.stringify(q);
+        return J.regeln===t?null:api('PATCH',DRIVE+'files/'+datei+'?fields=id',{appProperties:q}).then(function(){J.regeln=t});
+      }).then(function(){
+        J.land=land;J.done={};Object.keys(s).forEach(function(nr){J.done[nr]=sig(s[nr])});
         // In übersprungenen Monaten bleibt der Eintrag offen und wird beim nächsten Mal wieder versucht
         J.set={};Object.keys(vg).forEach(function(m){J.set[m]=JSON.stringify(vg[m])});
         merken();return voll;
@@ -284,15 +307,15 @@ function uebernehmenAusGoogle(){
     return dateiFinden(name).then(function(datei){
       if(!datei)return;
       return blaetter(datei).then(function(b){
-        var br=[];b.liste.forEach(function(m){br.push(blatt(monatName(m),'B'+ERSTE+':'+ART[name].id+LETZTE),blatt(monatName(m),'C4:F4'))});
+        var br=[];b.liste.forEach(function(m){br.push(blatt(monatName(m),'B'+ERSTE+':'+ART[name].ende+LETZTE),blatt(monatName(m),'C4:F4'))});
         return lesen(datei,br).then(function(t){
-          var csv=['ID;Datum;Kommen;Gehen;'+(name==='Minijob'?'Pausenabzug':'Art')];
+          var csv=['ID;Datum;Kommen;Gehen;'+(name==='Minijob'?'Pausenabzug':'Art;Pause')];
           b.liste.forEach(function(m,i){
             var v=t[2*i+1][0]||[];(lohn[m]=lohn[m]||{})[name]=v;
             t[2*i].forEach(function(q){
-              var nr=String(q[ART[name].breite-1]||'');if(!/^\d+$/.test(nr)||typeof q[0]!=='number')return;
+              var nr=String(q[ART[name].idx]||'');if(!/^\d+$/.test(nr)||typeof q[0]!=='number')return;
               var zeit=function(w){return typeof w==='number'?hm(Math.round(w*1440)%1440):''};
-              csv.push([nr,csvDatum(ausSeriell(Math.floor(q[0]))),zeit(q[1]),zeit(q[2]),q[3]===undefined?'':q[3]].join(';'));
+              csv.push([nr,csvDatum(ausSeriell(Math.floor(q[0]))),zeit(q[1]),zeit(q[2]),q[3]===undefined?'':q[3],name==='Hauptjob'&&typeof q[12]==='number'?q[12]:''].join(';'));
             });
           });
           texte.push(csv.join('\n'));
@@ -309,7 +332,7 @@ function uebernehmenAusGoogle(){
 }
 // Aus den Monatswerten wieder „gilt ab“-Stände machen
 function lohnUebernehmen(lohn){
-  var jetzt=realMonth(),vor=null;
+  var jetzt=realMonth(),vor=null,H=[],P=[];
   function zahl(x,std){return typeof x==='number'?x:std}
   function prozent(x,std){return typeof x==='number'?Math.round(x*10000)/100:std}
   Object.keys(lohn).sort().forEach(function(m){
@@ -317,10 +340,18 @@ function lohnUebernehmen(lohn){
     var h=lohn[m].Hauptjob||[],i=lohn[m].Minijob||[],w=werte({wage:zahl(h[0],0),ot:prozent(h[1],25),ct:zahl(h[2],7.5),uz:prozent(h[3],30)});
     if(typeof i[0]==='number'&&i[0]!==w.wage)w.mw=i[0];
     if(!w.wage&&!w.mw)return;
-    if(vor&&canon(vor)!==canon(w))S.hist[m+'-01']=vor;
+    if(vor&&canon(vor)!==canon(w))H.push([m+'-01',vor]);
     vor=w;
   });
-  if(vor)Object.keys(vor).forEach(function(k){S.set[k]=vor[k]});
+  vor=vor||werte(S.set);
+  // Regeln von der Datei
+  var a=fund.Hauptjob||fund.Minijob||{},r=/^(\w*)\|([vm])\|(\d+)\/(\d+)$/.exec(a.regeln||'');
+  if(r){S.set.land=LAND[r[1]]?r[1]:'';S.set.rd=r[2];vor.p6=+r[3];vor.p9=+r[4]}
+  (a.pausen||'').split(',').forEach(function(t){var q=/^(\d{4}-\d\d-\d\d):(\d+)\/(\d+)$/.exec(t);if(q)P.push([q[1],{p6:+q[2],p9:+q[3]}])});
+  function am(l,k){var x=l.filter(function(q){return q[0]>=k})[0];return x?x[1]:vor}
+  H.concat(P).map(function(q){return q[0]}).sort().forEach(function(k){var e=werte(am(H,k)),p=am(P,k);e.p6=p.p6;e.p9=p.p9;S.hist[k]=e});
+  var ks=Object.keys(S.hist).sort();ks.forEach(function(k,i){if(canon(S.hist[k])===canon(i+1<ks.length?S.hist[ks[i+1]]:vor))delete S.hist[k]});
+  Object.keys(vor).forEach(function(k){S.set[k]=vor[k]});
 }
 
 /* ---------- Oberfläche ---------- */

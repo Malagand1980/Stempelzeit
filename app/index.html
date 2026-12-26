@@ -93,6 +93,9 @@ input:focus{outline:0;border-color:var(--cy);box-shadow:0 0 12px rgba(56,232,255
 a.wide{display:block;text-align:center;text-decoration:none;border-radius:14px;font-family:Orbitron,system-ui,sans-serif;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 a{color:var(--cy)}
 [hidden]{display:none!important}
+summary{cursor:pointer;margin:0!important}
+.feld{display:block;font-size:13px;color:var(--mu);margin-top:12px}
+select{width:100%;font:inherit;font-size:17px;padding:10px;border-radius:10px;border:1px solid var(--ln);background:#131a2c;color:var(--tx);margin-top:4px}
 #xmsg{font-size:12px;color:var(--mu);margin:6px 0 0;text-align:center;min-height:16px}
 .mini-only{display:none}
 body.mini .mini-only{display:block}
@@ -137,9 +140,21 @@ body.mini .haupt-only{display:none}
   <div class="mini-only">
     <label style="font-size:13px;color:var(--mu)">Stundenlohn Minijob (€)<input id="mw" type="number" inputmode="decimal" step="0.01"></label>
     <p class="hint" id="mlohn"></p>
-    <p class="hint">Pause: Kommst du mit Haupt- und Minijob am selben Tag über 9 Stunden Anwesenheit, wird die zusätzliche Viertelstunde beim Minijob abgezogen.</p>
+    <p class="hint">Pause: Arbeitest du am selben Tag in beiden Jobs, zählt die Anwesenheit zusammen. Was an Pause noch fehlt, wird beim Minijob abgezogen.</p>
   </div>
 </div>
+
+<details class="card" id="regeln">
+  <summary class="h">Bundesland, Rundung, Pause</summary>
+  <label class="feld">Bundesland (für die Feiertage)<select id="land"></select></label>
+  <label class="feld">Kommen und Gehen<select id="rd"><option value="v">Viertelstundentakt</option><option value="m">Minutengenau</option></select></label>
+  <p class="hint" id="rdh"></p>
+  <div class="row" style="margin-top:12px">
+    <label>Pause über 6 Std. (Min.)<input id="p6" type="number" inputmode="numeric" min="0" step="5"></label>
+    <label>Pause über 9 Std. (Min.)<input id="p9" type="number" inputmode="numeric" min="0" step="5"></label>
+  </div>
+  <p class="hint">Rundung und Pause gelten ab jetzt, gespeicherte Tage bleiben, wie sie sind. Vorgabe sind die gesetzlichen Mindestpausen (30 und 45 Minuten). Trag 0 ein, wenn nichts abgezogen werden soll.</p>
+</details>
 
 <div class="card">
   <div class="mnav"><button class="x" id="mp" aria-label="Vorheriger Monat">‹</button><p class="h" id="mh" style="margin:0">Dieser Monat</p><button class="x" id="mn" aria-label="Nächster Monat">›</button></div>
@@ -186,13 +201,14 @@ body.mini .haupt-only{display:none}
 <script>
 // Eigener Schlüssel: liegt auf derselben Adresse wie die private Fassung und darf deren Daten nie berühren
 var KEY='stempelzeit-app-v1';
-var S={open:null,days:[],set:{wage:0,mw:0,ot:25,ct:7.5,uz:30}};
+var S={open:null,days:[],set:{wage:0,mw:0,ot:25,ct:7.5,uz:30,land:'',rd:'v',p6:30,p9:45}};
 try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(p&&p.set){S=p}}}catch(e){}
 if(!S.mdays)S.mdays=[];
 if(!S.urlaub)S.urlaub=[];
 if(!S.krank)S.krank=[];
 // Frühere Einstellungen: S.hist['JJJJ-MM-TT'] = Werte, die für alle Tage VOR diesem Datum galten
 if(!S.hist)S.hist={};
+if(S.set.p6===undefined){S.set.land='';S.set.rd='v';S.set.p6=30;S.set.p9=45}
 if(S.mopen===undefined)S.mopen=null;
 if(S.mode!=='mini')S.mode='haupt';
 var lastHtml='',pendingId=null,pendingU='';   // pendingU: 'urlaub', 'krank' oder '' (Stempeleintrag)
@@ -202,24 +218,45 @@ function pad(n){return (n<10?'0':'')+n}
 function hm(m){return pad(Math.floor(m/60))+':'+pad(m%60)}
 function eur(x){return x.toLocaleString('de-DE',{style:'currency',currency:'EUR'})}
 function dkey(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
-function r15(m){var r=m%15,b=m-r;return r>=11?b+15:b}
+// Rundung: 'v' = Viertelstundentakt, 'm' = minutengenau
+function r15(m){if(S.set.rd==='m')return m;var r=m%15,b=m-r;return r>=11?b+15:b}
 function minOf(d){return d.getHours()*60+d.getMinutes()}
-function rK(m){var r=m%15,b=m-r;return r>=5?b+15:b}
+function rK(m){if(S.set.rd==='m')return m;var r=m%15,b=m-r;return r>=5?b+15:b}
 function kommen(d){return rK(minOf(d))}
-function pauseFor(span){return span>540?45:(span>360?30:0)}
-/* Gesetzliche Feiertage Baden-Württemberg; bewegliche aus dem Ostersonntag (Gauß/Meeus) */
+// Pausenminuten, die am Tag d galten
+function pauseFor(span,d){var e=werte(setAm(d));return span>540?e.p9:(span>360?e.p6:0)}
+/* Gesetzliche Feiertage je Bundesland, bewegliche aus dem Ostersonntag (Gauß/Meeus). Stand der Gesetze: 2026.
+   Reine Sonntage (Ostern, Pfingsten in Brandenburg und Hessen) fehlen, weil die App nur Montag bis Freitag bezahlt.
+   D Drei Könige, W Frauentag, L Fronleichnam, A Augsburger Friedensfest, M Mariä Himmelfahrt, K Weltkindertag,
+   R Reformationstag, H Allerheiligen, B Buß- und Bettag */
+var LAND={BW:['Baden-Württemberg','DLH'],BY:['Bayern (mit Mariä Himmelfahrt)','DLMH'],BYO:['Bayern (ohne Mariä Himmelfahrt)','DLH'],BYA:['Bayern: Augsburg','DLAMH'],
+  BE:['Berlin','W'],BB:['Brandenburg','R'],HB:['Bremen','R'],HH:['Hamburg','R'],HE:['Hessen','L'],MV:['Mecklenburg-Vorpommern','WR'],NI:['Niedersachsen','R'],
+  NW:['Nordrhein-Westfalen','LH'],RP:['Rheinland-Pfalz','LH'],SL:['Saarland','LMH'],SN:['Sachsen','RB'],SNF:['Sachsen (Gemeinden mit Fronleichnam)','LRB'],
+  ST:['Sachsen-Anhalt','DR'],SH:['Schleswig-Holstein','R'],TH:['Thüringen','KR'],THF:['Thüringen (Gemeinden mit Fronleichnam)','LKR']};
+function landName(){return LAND[S.set.land]?LAND[S.set.land][0]:''}
 var FTC={};
 function feiertage(y){
-  if(FTC[y])return FTC[y];
+  var L=LAND[S.set.land]?LAND[S.set.land][1]:'',ck=y+S.set.land;
+  if(FTC[ck])return FTC[ck];
   var a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
       h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
       mo=Math.floor((h+l-7*m+114)/31),da=(h+l-7*m+114)%31+1,t={};
   function fix(mm,dd,n){t[y+'-'+pad(mm)+'-'+pad(dd)]=n}
   function os(off,n){t[dkey(new Date(y,mo-1,da+off))]=n}
-  fix(1,1,'Neujahr');fix(1,6,'Heilige Drei Könige');fix(5,1,'Tag der Arbeit');fix(10,3,'Tag der Deutschen Einheit');
-  fix(11,1,'Allerheiligen');fix(12,25,'1. Weihnachtstag');fix(12,26,'2. Weihnachtstag');
-  os(-2,'Karfreitag');os(1,'Ostermontag');os(39,'Christi Himmelfahrt');os(50,'Pfingstmontag');os(60,'Fronleichnam');
-  return FTC[y]=t;
+  function hat(x){return L.indexOf(x)>=0}
+  fix(1,1,'Neujahr');fix(5,1,'Tag der Arbeit');fix(10,3,'Tag der Deutschen Einheit');
+  fix(12,25,'1. Weihnachtstag');fix(12,26,'2. Weihnachtstag');
+  os(-2,'Karfreitag');os(1,'Ostermontag');os(39,'Christi Himmelfahrt');os(50,'Pfingstmontag');
+  if(hat('D'))fix(1,6,'Heilige Drei Könige');
+  if(hat('W'))fix(3,8,'Frauentag');
+  if(hat('L'))os(60,'Fronleichnam');
+  if(hat('A'))fix(8,8,'Friedensfest');
+  if(hat('M'))fix(8,15,'Mariä Himmelfahrt');
+  if(hat('K'))fix(9,20,'Weltkindertag');
+  if(hat('R'))fix(10,31,'Reformationstag');
+  if(hat('H'))fix(11,1,'Allerheiligen');
+  if(hat('B')){var bt=new Date(y,10,22);bt.setDate(22-(bt.getDay()+4)%7);t[dkey(bt)]='Buß- und Bettag'}   // Mittwoch vor dem 23. November
+  return FTC[ck]=t;
 }
 function feiertag(k){return feiertage(+k.slice(0,4))[k]||''}
 // Einstellungen, die am Tag d galten: eine Lohnänderung wirkt nie rückwirkend
@@ -239,8 +276,9 @@ function feiertageImMonat(p){
 // Krankheitstag: wie ein Feiertag, Vertragsstunden zum normalen Stundenlohn ohne Zuschlag
 function kpay(d){return ftpay(d)}
 function upay(d){return ftpay(d)*(1+(+setAm(d).uz||0)/100)}
-function calc(c,g,d){
-  var span=Math.max(0,g-c),pause=pauseFor(span),net=Math.max(0,span-pause);
+// p: Pause vorgeben (schon gespeicherte Einträge), sonst nach den Regeln des Tages
+function calc(c,g,d,p){
+  var span=Math.max(0,g-c),pause=p===undefined?pauseFor(span,d):p,net=Math.max(0,span-pause);
   var e=setAm(d),lim=ctMin(d),reg=Math.min(net,lim),ov=Math.max(0,net-lim);
   var w=+e.wage||0,z=1+(+e.ot||0)/100;
   return {net:net,pay:reg/60*w+ov/60*w*z};
@@ -250,8 +288,8 @@ function calc(c,g,d){
 // Anwesenheit und bereits abgezogene Pause im Hauptjob an einem Tag
 function hauptAmTag(date,live){
   var span=0,pause=0;
-  S.days.forEach(function(x){if(x.date===date){var s=Math.max(0,x.g-x.c);span+=s;pause+=pauseFor(s)}});
-  if(live){span+=live.span;pause+=pauseFor(live.span)}
+  S.days.forEach(function(x){if(x.date===date){var s=Math.max(0,x.g-x.c);span+=s;pause+=s-x.net}});
+  if(live){span+=live.span;pause+=pauseFor(live.span,date)}
   return {span:span,pause:pause};
 }
 // Pausenabzug für alle Minijob-Einträge eines Tages:
@@ -263,7 +301,7 @@ function miniTag(date,extra){
   var span=h.span,schon=h.pause,res={};
   liste.forEach(function(x){
     var s=Math.max(0,x.g-x.c);span+=s;
-    var abzug=Math.min(s,Math.max(0,pauseFor(span)-schon));schon+=abzug;
+    var abzug=Math.min(s,Math.max(0,pauseFor(span,date)-schon));schon+=abzug;
     var net=s-abzug;
     res[x.id]={span:s,abzug:abzug,net:net,pay:net/60*mlohn(date)};
   });
@@ -288,7 +326,7 @@ var lastHist='';
 function histZeigen(){
   var t=Object.keys(S.hist).sort().reverse().map(function(k){
     var e=werte(S.hist[k]);
-    return '<div class="it"><div>Bis '+tagVor(k)+': '+eur(e.wage)+'<small>'+zahlDe(e.ct)+' Std. · Überstunden +'+zahlDe(e.ot)+' % · Urlaub +'+zahlDe(e.uz)+' %'+(e.mw?' · Minijob '+eur(e.mw):'')+'</small></div><span><button class="x" data-h="'+k+'" aria-label="Löschen">✕</button></span></div>';
+    return '<div class="it"><div>Bis '+tagVor(k)+': '+eur(e.wage)+'<small>'+zahlDe(e.ct)+' Std. · Überstunden +'+zahlDe(e.ot)+' % · Urlaub +'+zahlDe(e.uz)+' %'+(e.mw?' · Minijob '+eur(e.mw):'')+(e.p6!==S.set.p6||e.p9!==S.set.p9?' · Pause '+e.p6+'/'+e.p9+' Min.':'')+'</small></div><span><button class="x" data-h="'+k+'" aria-label="Löschen">✕</button></span></div>';
   }).join('');
   if(t!==lastHist){document.getElementById('hist').innerHTML=t;lastHist=t}
 }
@@ -339,6 +377,7 @@ function render(){
 
   document.getElementById('mlohn').textContent=+S.set.mw?'':+S.set.wage?'Leer: Es gilt der Stundenlohn vom Hauptjob ('+eur(+S.set.wage)+').':'Bitte trag deinen Stundenlohn ein, sonst rechnet die App mit 0 €.';
   document.getElementById('erst').textContent=+S.set.wage?'':'Bitte trag zuerst deinen Stundenlohn ein und prüfe die anderen Werte.';
+  document.getElementById('rdh').textContent=S.set.rd==='m'?'Jede Minute zählt, es wird nichts gerundet.':'Kommen: bis 4 Minuten nach der Viertelstunde abgerundet, danach aufgerundet. Gehen: ab 4 Minuten vor der nächsten Viertelstunde aufgerundet, sonst abgerundet.';
   document.getElementById('in').disabled=!!o;
   document.getElementById('out').disabled=!o;
   document.getElementById('gross').textContent=eur(total);
@@ -464,8 +503,8 @@ function openFrei(art){
   var t=dkey(new Date()),k=art==='krank';
   document.getElementById('utx').textContent=k?'Krank':'Urlaub eintragen';
   document.getElementById('uhint').textContent=k
-    ?'Jeder Werktag (Mo–Fr) wird mit den Vertragsstunden zum normalen Stundenlohn vergütet, ohne Zuschlag. Gesetzliche Feiertage in Baden-Württemberg und Tage, an denen schon etwas eingetragen ist, werden ausgelassen.'
-    :'Jeder Werktag (Mo–Fr) wird mit den Vertragsstunden zum Stundenlohn plus Urlaubszuschlag vergütet. Gesetzliche Feiertage in Baden-Württemberg und Krankheitstage werden automatisch ausgelassen.';
+    ?'Jeder Werktag (Mo–Fr) wird mit den Vertragsstunden zum normalen Stundenlohn vergütet, ohne Zuschlag. '+ftText()+' und Tage, an denen schon etwas eingetragen ist, werden ausgelassen.'
+    :'Jeder Werktag (Mo–Fr) wird mit den Vertragsstunden zum Stundenlohn plus Urlaubszuschlag vergütet. '+ftText()+' und Krankheitstage werden automatisch ausgelassen.';
   document.getElementById('uf').value=t;document.getElementById('ut').value=t;
   document.getElementById('umsg').textContent='';
   document.getElementById('udlg').className='dlg on';
@@ -495,8 +534,15 @@ document.getElementById('usv').onclick=function(){
   if(!n){m.textContent='Keine neuen Werktage im Zeitraum'+(ft.length?' (Feiertag: '+ft.join(', ')+')':'')+(belegt.length?' (schon eingetragen: '+belegt.join(', ')+')':'')+'.';return}
   document.getElementById('udlg').className='dlg';save();render();
 };
-var f={wage:'wage',ot:'ot',ct:'ct',uz:'uz',mw:'mw'},erstLohn=false;
-function felderZeigen(){Object.keys(f).forEach(function(k){document.getElementById(f[k]).value=S.set[k]||(k==='wage'||k==='mw'?'':0)})}
+var f={wage:'wage',ot:'ot',ct:'ct',uz:'uz',mw:'mw',p6:'p6',p9:'p9'},erstLohn=false;
+function felderZeigen(){Object.keys(f).forEach(function(k){document.getElementById(f[k]).value=S.set[k]||(k==='wage'||k==='mw'?'':0)});document.getElementById('land').value=S.set.land;document.getElementById('rd').value=S.set.rd}
+function ftText(){return landName()?'Gesetzliche Feiertage ('+landName()+')':'Bundesweite Feiertage'}
+(function(){
+  var l=document.getElementById('land');
+  l.innerHTML='<option value="">Bitte wählen (sonst nur bundesweite Feiertage)</option>'+Object.keys(LAND).map(function(k){return '<option value="'+k+'">'+LAND[k][0]+'</option>'}).join('');
+  document.getElementById('regeln').open=!S.set.land;
+  ['land','rd'].forEach(function(k){document.getElementById(k).onchange=function(){S.set[k]=this.value;save();render()}});
+})();
 felderZeigen();
 Object.keys(f).forEach(function(k){
   var el=document.getElementById(f[k]);
@@ -504,17 +550,17 @@ Object.keys(f).forEach(function(k){
   el.onfocus=function(){erstLohn=(k==='wage'||k==='mw')&&!+S.set[k]&&!Object.keys(S.hist).some(function(h){return +S.hist[h][k]})};
   el.oninput=function(){
     if(!erstLohn)lohnMerken();
-    S.set[k]=parseFloat(el.value.replace(',','.'))||0;
+    S.set[k]=Math.max(0,parseFloat(el.value.replace(',','.'))||0);if(k==='p6'||k==='p9')S.set[k]=Math.min(360,Math.round(S.set[k]));
     if(erstLohn){
       Object.keys(S.hist).forEach(function(h){S.hist[h][k]=S.set[k]});
-      S.days.forEach(function(x){var q=calc(x.c,x.g,x.date);x.net=q.net;x.pay=q.pay});
+      S.days.forEach(function(x){var q=calc(x.c,x.g,x.date,x.g-x.c-x.net);x.net=q.net;x.pay=q.pay});
     }
     lohnAufraeumen();save();render();
   };
 });
 /* Änderungen gelten ab heute. Der Stand davor wird einmal pro Tag festgehalten (beim ersten Tastendruck),
    aber nur, wenn es schon Einträge vor heute gibt: sonst ist es die Ersteinrichtung. */
-function werte(e){return {wage:+e.wage||0,ot:+e.ot||0,ct:+e.ct||0,uz:+e.uz||0,mw:+e.mw||0}}
+function werte(e){return {wage:+e.wage||0,ot:+e.ot||0,ct:+e.ct||0,uz:+e.uz||0,mw:+e.mw||0,p6:e.p6===undefined?30:+e.p6||0,p9:e.p9===undefined?45:+e.p9||0}}
 function canon(o){return JSON.stringify(o)}
 function lohnMerken(){
   var h=dkey(new Date());
@@ -531,7 +577,7 @@ document.getElementById('hist').onclick=function(e){
 
 /* ---------- Sicherung als Datei ----------
    Minijob_*.csv:  ID;Datum;Kommen;Gehen;Pausenabzug (Min.)
-   Hauptjob_*.csv: ID;Datum;Kommen;Gehen;Art (Arbeit/Urlaub/Krank)
+   Hauptjob_*.csv: ID;Datum;Kommen;Gehen;Art (Arbeit/Urlaub/Krank);Pause (Min.)
    Gleicher Aufbau wie in der privaten Fassung, passt also auch zu den Excel-Vorlagen im Repository. */
 function csvDatum(k){var d=k.split('-');return d[2]+'.'+d[1]+'.'+d[0]}
 function exportMini(){
@@ -545,10 +591,10 @@ function exportMini(){
 }
 function exportHaupt(){
   if(!S.days.length&&!S.urlaub.length&&!S.krank.length){document.getElementById('xmsg').textContent='Keine Hauptjob-Einträge vorhanden.';return}
-  var zeilen=['ID;Datum;Kommen;Gehen;Art'];
-  S.days.forEach(function(x){zeilen.push(x.id+';'+csvDatum(x.date)+';'+hm(x.c)+';'+hm(x.g%1440)+';Arbeit')});
-  S.urlaub.forEach(function(x){zeilen.push(x.id+';'+csvDatum(x.date)+';;;Urlaub')});
-  S.krank.forEach(function(x){zeilen.push(x.id+';'+csvDatum(x.date)+';;;Krank')});
+  var zeilen=['ID;Datum;Kommen;Gehen;Art;Pause'];
+  S.days.forEach(function(x){zeilen.push(x.id+';'+csvDatum(x.date)+';'+hm(x.c)+';'+hm(x.g%1440)+';Arbeit;'+(x.g-x.c-x.net))});
+  S.urlaub.forEach(function(x){zeilen.push(x.id+';'+csvDatum(x.date)+';;;Urlaub;')});
+  S.krank.forEach(function(x){zeilen.push(x.id+';'+csvDatum(x.date)+';;;Krank;')});
   csvSpeichern('Hauptjob',zeilen);
 }
 function csvSpeichern(art,zeilen){
@@ -590,7 +636,7 @@ function csvEinlesen(text){
     var l=mini?S.mdays:S.days;
     if(l.some(function(x){return x.id===id||(x.date===date&&x.c===c&&x.g===g)})){erg.da++;return}
     var e={id:id,date:date,c:c,g:g};
-    if(!mini){var q=calc(c,g,date);e.net=q.net;e.pay=q.pay}
+    if(!mini){var q=calc(c,g,date,/^\d+$/.test(t[5]||'')?Math.min(g-c,+t[5]):undefined);e.net=q.net;e.pay=q.pay}
     l.push(e);erg.neu++;
   });
   [S.days,S.mdays,S.urlaub,S.krank].forEach(function(l){l.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:(a.c||0)-(b.c||0)})});
