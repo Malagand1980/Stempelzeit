@@ -60,6 +60,9 @@ const sync=async(p,t)=>{await p.waitForTimeout(1700);await ruhe(p);const s=await
  await p.click('#ot');await p.click('#wage');await p.keyboard.press('Control+A');await p.keyboard.type('30');
  assert.equal(await p.evaluate(()=>Object.values(S.hist)[0].wage),25);assert.equal(await p.evaluate(()=>S.days[0].pay.toFixed(3)),'296.875');
  assert.equal(await p.evaluate(()=>localStorage.getItem('marcel-stempelzeit-v1')),'PRIVAT');assert.deepEqual(p.fehler,[]);
+ // eigener Minijob-Lohn über den Knopf im Hauptjob
+ await p.click('#zumini');await p.keyboard.type('14');assert.equal(await p.evaluate(()=>S.set.mw),14);assert.equal(await p.evaluate(()=>S.set.wage),30);
+ await p.click('#mh-haupt');assert.match(await p.textContent('#zumini'),/14,00/);assert.deepEqual(p.fehler,[]);
  global.ohneId=0;console.log('ok 0');
  // 1 verbinden + anlegen
  p=await geraet(b);await p.click('#wage');await p.keyboard.type('20');
