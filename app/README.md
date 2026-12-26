@@ -20,9 +20,10 @@ Ohne Kennung ist die Google-Karte unsichtbar und die App läuft nur auf dem Ger�
 2. [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) und [Google Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com) aktivieren.
 3. [Google Auth Platform](https://console.cloud.google.com/auth/overview): App-Name „Stempelzeit“, Zielgruppe **Extern**.
 4. [Datenzugriff](https://console.cloud.google.com/auth/scopes): nur `https://www.googleapis.com/auth/drive.file` hinzufügen.
-5. [Zielgruppe](https://console.cloud.google.com/auth/audience): **App veröffentlichen**. Im Testmodus könnten sich nur eingetragene Testnutzer anmelden.
-6. [Clients](https://console.cloud.google.com/auth/clients): Client erstellen, Typ **Webanwendung**, autorisierte JavaScript-Quelle `https://malagand1980.github.io`. Keine Weiterleitungs-URI.
-7. Die Client-ID (`….apps.googleusercontent.com`) in `google.js` bei `GOOGLE_CLIENT_ID` eintragen. Sie ist nicht geheim. Den Clientschlüssel braucht die App nicht, er gehört nicht ins Repository.
+5. [Branding](https://console.cloud.google.com/auth/branding): Startseite `https://malagand1980.github.io/Stempelzeit/app/`, Datenschutzerklärung `https://malagand1980.github.io/Stempelzeit/app/datenschutz.html`, autorisierte Domain `malagand1980.github.io`. Ändert sich, was die App mit Google-Daten macht, die Datenschutzseite mit anpassen.
+6. [Zielgruppe](https://console.cloud.google.com/auth/audience): **App veröffentlichen**. Im Testmodus könnten sich nur eingetragene Testnutzer anmelden.
+7. [Clients](https://console.cloud.google.com/auth/clients): Client erstellen, Typ **Webanwendung**, autorisierte JavaScript-Quelle `https://malagand1980.github.io`. Keine Weiterleitungs-URI.
+8. Die Client-ID (`….apps.googleusercontent.com`) in `google.js` bei `GOOGLE_CLIENT_ID` eintragen. Sie ist nicht geheim. Den Clientschlüssel braucht die App nicht, er gehört nicht ins Repository.
 
 `drive.file` gilt bei Google als nicht sensibel ([Quelle](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)).
 
