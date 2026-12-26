@@ -7,6 +7,8 @@ Eigenständige Fassung der App für andere. Unterschiede zur privaten Fassung (`
 - Eigener Speicher (`stempelzeit-app-v1`, `stempelzeit-app-google-v1`). Beide Fassungen liegen auf derselben Adresse, die Schlüssel der privaten Fassung (`marcel-…`) hier nie verwenden.
 - Kein Firebase und kein Excel-Knopf. Stattdessen überträgt `google.js` in eine Google-Tabelle im Konto der jeweiligen Person.
 - Stundenlohn nicht vorbelegt, eigener Stundenlohn für den Minijob (`set.mw`, leer = wie Hauptjob).
+- Einstellbar: Bundesland (`set.land`, Tabelle `LAND`), Rundung (`set.rd`: `v` Viertelstundentakt, `m` minutengenau), Pausen (`set.p6`, `set.p9`). Die Feiertage werden ohne Abruf aus dem Internet berechnet. Ändert ein Land seine Feiertage, `LAND` und `feiertage()` anpassen.
+- In der Tabelle „Hauptjob“ steht die Pause aus der App in der versteckten Spalte N. Nur Zeilen ohne diesen Wert rundet die Tabelle selbst.
 
 Änderungen an Rundung, Pause oder Lohn in beiden `index.html` und in den Tabellenvorlagen nachziehen.
 

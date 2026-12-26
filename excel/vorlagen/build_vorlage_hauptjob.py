@@ -130,6 +130,8 @@ def month_sheet(y, m, prev):
     for col, t in zip('MO', ['Anw. Min.','Pause Min.']):
         ws[f'{col}7'] = t; ws[f'{col}7'].font = font(9, col='808080')
 
+    if APP: ws['N7'] = 'Pause App'; ws['N7'].font = font(9, col='808080')
+
     for r in range(FIRST, LAST+1):
         C, D = f'C{r}', f'D{r}'
         kM = f'ROUND({C}*1440,0)'; gM = f'ROUND({D}*1440,0)'
@@ -137,6 +139,10 @@ def month_sheet(y, m, prev):
         gR = f'({gM}+IF({D}<{C},1440,0)-MOD({gM},15)+IF(MOD({gM},15)>=11,15,0))'
         ws[f'M{r}'] = f'=IF(OR(E{r}="Urlaub",E{r}="Krank",B{r}="",COUNT({C}:{D})<2),0,MAX(0,{gR}-{kR}))'
         ws[f'O{r}'] = f'=MIN(M{r},{pf(f"M{r}")})'
+        if APP:   # Spalte N = Pause aus der App. Dann sind die Zeiten schon gerundet (oder bewusst minutengenau).
+            roh = f'{gM}+IF({D}<{C},1440,0)-{kM}'
+            ws[f'M{r}'] = f'=IF(OR(E{r}="Urlaub",E{r}="Krank",B{r}="",COUNT({C}:{D})<2),0,IF(N{r}<>"",{roh},MAX(0,{gR}-{kR})))'
+            ws[f'O{r}'] = f'=MIN(M{r},IF(N{r}<>"",N{r},{pf(f"M{r}")}))'
         ws[f'F{r}'] = f'=M{r}/60'
         ws[f'G{r}'] = f'=O{r}/60'
         ws[f'H{r}'] = f'=(M{r}-O{r})/60'
@@ -151,7 +157,7 @@ def month_sheet(y, m, prev):
         ws[f'C{r}'].number_format = 'hh:mm'; ws[f'D{r}'].number_format = 'hh:mm'
         for col in 'FGHI': ws[f'{col}{r}'].number_format = HRS0
         ws[f'J{r}'].number_format = EUR0
-        for col in 'MO': ws[f'{col}{r}'].font = font(9, col='808080')
+        for col in 'MNO': ws[f'{col}{r}'].font = font(9, col='808080')
 
     for col in 'LMNO': ws.column_dimensions[col].hidden = True
 
@@ -199,7 +205,11 @@ for y in range(2026, 2031):
 fs.column_dimensions['A'].width = 18; fs.column_dimensions['B'].width = 32
 fs['D1'] = 'Gesetzliche Feiertage BW, berechnet wie in der Stempelzeit-App (Ostersonntag nach Gauß). Für weitere Jahre unten anfügen und den Namen „Feiertage“ erweitern.'
 fs['D1'].font = font(10, col='595959', i=True)
-wb.defined_names['Feiertage'] = DefinedName('Feiertage', attr_text=f'Feiertage!$A$2:$A${r-1}')
+wb.defined_names['Feiertage'] = DefinedName('Feiertage', attr_text=f'Feiertage!$A$2:$A${200 if APP else r-1}')
+if APP:
+    fs['D1'] = 'Gesetzliche Feiertage. Die App füllt dieses Blatt passend zum Bundesland, das du dort auswählst.'
+    for i in range(r, 201):
+        fs.cell(i, 1).number_format = 'ddd, dd.mm.yyyy'; fs.cell(i, 1).font = font(11); fs.cell(i, 2).font = font(11)
 
 # Übersicht
 LIST0 = 17   # erste Monatszeile (das Import-Makro hängt neue Monate unten an)
@@ -295,6 +305,11 @@ if APP:
      ('• Fehlt ein Monatsblatt, legt die App es an (Kopie des letzten Monats) und ergänzt die Übersicht.', None),
      ('• Bitte die Monatsblätter nicht umbenennen und keine Spalten oder Zeilen einfügen, sonst findet die App ihre Felder nicht mehr.', None),
     ]
+    def ersetze(anfang, neu):
+        lines[next(j for j, (t, _) in enumerate(lines) if t.startswith(anfang))] = (neu, None)
+    ersetze('• Feiertage (Baden-W', '• Feiertage (Mo–Fr, nach dem Bundesland aus der App) werden mit Vertragsstunden × Stundenlohn bezahlt (oben „Feiertagsvergütung“) und zählen wie Urlaub nicht zu den Arbeitsstunden.')
+    ersetze('• Die Rundungs- und Pausenregeln', '• Rundung und Pause von Einträgen aus der App richten sich nach deinen Einstellungen dort. Die Regeln oben gelten für Zeilen, die du von Hand einträgst.')
+    ersetze('• Kommen und Gehen dürfen', '• Trägst du Zeiten von Hand ein, dürfen es die echten Stempelzeiten sein (z. B. 05:13). Gerechnet wird dann mit den gerundeten Zeiten.')
     k = next(j for j, (t, _) in enumerate(lines) if t.startswith('• Zuerst im Blatt'))
     lines[k] = ('• Name und Firma kannst du unten auf diesem Blatt eintragen. Die gelben Felder im Blatt „Januar 2026“ (Stundenlohn, Zuschläge, Vertrag) füllt die App mit deinen Einstellungen.', None)
     k = next(j for j, (t, _) in enumerate(lines) if t.startswith('• Grüne Werte oben'))
