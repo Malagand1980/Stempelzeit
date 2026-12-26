@@ -7,7 +7,7 @@
    - Der Zugang von Google gilt eine Stunde und wird nicht gespeichert. Danach holt ihn die App beim nächsten „Gehen“
      oder „Jetzt übertragen“ neu, denn Google erlaubt das nur nach einem Fingertipp.
    Einrichtung der Kennung: siehe app/README.md. Ohne Kennung bleibt die Google-Karte unsichtbar. */
-var GOOGLE_CLIENT_ID='';
+var GOOGLE_CLIENT_ID='403946147329-rf7elb297ilviu85lrbhgq217cs8unvj.apps.googleusercontent.com';
 
 (function(){
 if(!GOOGLE_CLIENT_ID){document.getElementById('sync').textContent='Einträge sind auf diesem Gerät gespeichert';return}
