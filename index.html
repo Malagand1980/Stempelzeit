@@ -85,7 +85,7 @@ input:focus{outline:0;border-color:var(--cy);box-shadow:0 0 12px rgba(56,232,255
 .hint{font-size:12px;color:var(--mu);margin:8px 0 0}
 .tag{display:inline-block;font-size:11px;color:var(--am);border:1px solid rgba(255,180,61,.5);border-radius:6px;padding:0 5px;margin-left:6px;font-family:system-ui,sans-serif}
 #xp{margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(255,180,61,.14);color:var(--am);border:1px solid rgba(255,180,61,.45)}
-.copy span{letter-spacing:0;margin-left:8px;color:var(--cy)}
+#sync{font-size:13px;color:var(--cy);margin:0 0 8px;min-height:18px}
 .copy{text-align:left;font-size:11px;letter-spacing:.08em;color:var(--mu);margin:0 0 6px}
 #xpfad{text-align:center;margin:4px 0 0}#xpfad b{color:var(--tx);font-weight:600}
 #xmsg{font-size:12px;color:var(--mu);margin:6px 0 0;text-align:center;min-height:16px}
@@ -96,7 +96,8 @@ body.mini .haupt-only{display:none}
 </head>
 <body>
 <h1>Stempelzeit</h1>
-<div class="copy">© Marcel Diez <span id="sync"></span></div>
+<div class="copy">© Marcel Diez</div>
+<div id="sync" role="status"></div>
 <div id="clk">00:00:00</div>
 
 <div class="seg">
@@ -592,9 +593,9 @@ function abgleichen(){
     return sAgain?sCol.get().then(function(q){if(bestaetigt(q))SR=lesen(q)}):null;
   }).then(function(){
     sBusy=false;sAgain=false;abgleichen();
-  },function(){
+  },function(e){
     sBusy=false;
-    syncText('Noch nicht abgeglichen, wird erneut versucht');
+    syncText('Noch nicht abgeglichen, wird erneut versucht'+(e&&e.code?' ('+e.code+')':''));
     sTimer=setTimeout(abgleichen,30000);
   });
 }
@@ -606,25 +607,29 @@ function lesen(q){
 }
 function syncSpaeter(ms){if(!SR)return;clearTimeout(sTimer);sTimer=setTimeout(abgleichen,ms)}
 (function(){
-  if(!(window.claude&&window.claude.use))return;
+  // Jeder Ausgang schreibt etwas in die Zeile, damit ein fehlender Abgleich nie unbemerkt bleibt
+  if(!(window.claude&&window.claude.use)){syncText('Nur auf diesem Gerät (nicht in Claude geöffnet)');return}
+  syncText('Verbinde …');
+  var uhr=setTimeout(function(){syncText('Noch keine Verbindung: Einträge sind auf diesem Gerät gespeichert')},10000);
+  function aus(t){clearTimeout(uhr);SR=null;syncText(t)}
+  function grund(e){return e&&(e.code||e.message)?' ('+String(e.code||e.message).slice(0,60)+')':''}
   Promise.all([window.claude.use('db'),window.claude.use('user')]).then(function(r){
-    var db=r[0],user=r[1];if(!db||!user)return;
+    var db=r[0],user=r[1];
+    if(!db||!user){aus('Kein Abgleich: Speicher nicht verfügbar ('+(db?'Konto':user?'Datenbank':'beides')+')');return}
     return user.id().then(function(id){
-      if(!id)return;
+      if(!id){aus('Kein Abgleich: bitte bei Claude anmelden');return}
       sIds=id;
       try{var p=JSON.parse(localStorage.getItem(SKEY)||'null');if(p&&p.id===id&&p.b)SB=p.b}catch(e){}
       // Vor dem allerersten Abgleich eine Kopie des bisherigen Stands auf dem Gerät behalten
       try{var vor=localStorage.getItem(KEY);if(vor&&!Object.keys(SB).length&&!localStorage.getItem(SKEY+'-vorher'))localStorage.setItem(SKEY+'-vorher',vor)}catch(e){}
-      syncText('Verbinde …');
-      var uhr=setTimeout(function(){syncText('Keine Verbindung: Einträge sind auf diesem Gerät gespeichert')},10000);
       sCol=db.collection('data/users/'+id);
       sCol.onSnapshot(function(q){
-        if(!bestaetigt(q))return;
+        if(!bestaetigt(q))return;   // nur bestätigte Stände zählen
         clearTimeout(uhr);
         if(sBusy)sAgain=true;else{SR=lesen(q);abgleichen()}
-      },function(){clearTimeout(uhr);SR=null;syncText('Abgleich nicht möglich: Einträge sind auf diesem Gerät gespeichert')});
+      },function(e){aus('Kein Abgleich möglich'+grund(e))});
     });
-  }).catch(function(){});
+  }).catch(function(e){aus('Kein Abgleich möglich'+grund(e))});
 })();
 
 /* ---------- Als Programm am PC ----------
