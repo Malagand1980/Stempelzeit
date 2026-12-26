@@ -70,6 +70,7 @@ input:focus{outline:0;border-color:var(--cy);box-shadow:0 0 12px rgba(56,232,255
 #uno{background:var(--mu)}#usv{background:var(--gr);color:#02150e}
 #umsg{color:var(--rd);margin:0 0 10px;font-size:14px}
 .tag.u{color:var(--cy);border-color:rgba(56,232,255,.5)}
+.tag.k{color:#ffd0a6;border-color:rgba(255,150,80,.5)}
 .tag.f{color:#ffb4d0;border-color:rgba(255,120,170,.5)}
 .x+.x{padding-left:4px}
 .mnav{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
@@ -133,6 +134,7 @@ body.mini .haupt-only{display:none}
   <div id="list"></div>
   <button id="add" style="margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(56,232,255,.12);color:var(--cy);border:1px solid var(--ln)">+ Eintrag hinzufügen</button>
   <button class="haupt-only" id="uadd" style="margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(139,92,255,.15);color:#c4b0ff;border:1px solid var(--ln)">🌴 Urlaub eintragen</button>
+  <button class="haupt-only" id="kadd" style="margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(255,140,70,.14);color:#ffc79a;border:1px solid var(--ln)">🤒 Krank</button>
   <div>
     <button id="xp">Nach Excel exportieren</button>
     <p id="xmsg"></p>
@@ -149,7 +151,7 @@ body.mini .haupt-only{display:none}
 <div class="dlg" id="dlg"><div class="box"><p id="dtx">Eintrag wirklich löschen?</p><div class="btns"><button id="no">Abbrechen</button><button id="yes">Löschen</button></div></div></div>
 <div class="dlg" id="edlg"><div class="box"><p id="etx">Eintrag bearbeiten</p><label>Datum<input id="ed" type="date"></label><div class="row" style="margin:10px 0"><label>Kommen<input id="ec" type="time"></label><label>Gehen<input id="eg" type="time"></label></div><p id="emsg"></p><div class="btns"><button id="eno">Abbrechen</button><button id="esv">Speichern</button></div></div></div>
 
-<div class="dlg" id="udlg"><div class="box"><p>Urlaub eintragen</p><div class="row" style="margin:10px 0"><label>Von<input id="uf" type="date"></label><label>Bis<input id="ut" type="date"></label></div><p class="hint" style="margin:0 0 10px">Jeder Werktag (Mo–Fr) wird mit den Vertragsstunden zum Stundenlohn plus Urlaubszuschlag vergütet. Gesetzliche Feiertage in Baden-Württemberg werden automatisch ausgelassen.</p><p id="umsg"></p><div class="btns"><button id="uno">Abbrechen</button><button id="usv">Speichern</button></div></div></div>
+<div class="dlg" id="udlg"><div class="box"><p id="utx">Urlaub eintragen</p><div class="row" style="margin:10px 0"><label>Von<input id="uf" type="date"></label><label>Bis<input id="ut" type="date"></label></div><p class="hint" id="uhint" style="margin:0 0 10px"></p><p id="umsg"></p><div class="btns"><button id="uno">Abbrechen</button><button id="usv">Speichern</button></div></div></div>
 
 <script>
 var KEY='marcel-stempelzeit-v1';
@@ -158,6 +160,7 @@ try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(p&&p.set)
 // Minijob-Daten (werden bei alten Speicherständen ergänzt)
 if(!S.mdays)S.mdays=[];
 if(!S.urlaub)S.urlaub=[];
+if(!S.krank)S.krank=[];
 // Artifact-Stand: Urlaub lag als u:1 in days, Zuschlag hieß vz -> übernehmen
 if(S.set.uz===undefined&&S.set.vz!==undefined)S.set.uz=S.set.vz;
 if(S.set.uz===undefined)S.set.uz=30;
@@ -166,7 +169,7 @@ if(S.set.uz===undefined)S.set.uz=30;
   if(mv)S.urlaub.sort(function(x,y){return x.date<y.date?-1:x.date>y.date?1:0})})();
 if(S.mopen===undefined)S.mopen=null;
 if(S.mode!=='mini')S.mode='haupt';
-var lastHtml='',pendingId=null,pendingU=false;
+var lastHtml='',pendingId=null,pendingU='';   // pendingU: 'urlaub', 'krank' oder '' (Stempeleintrag)
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function pad(n){return (n<10?'0':'')+n}
 function hm(m){return pad(Math.floor(m/60))+':'+pad(m%60)}
@@ -204,6 +207,8 @@ function feiertageImMonat(p){
   });
   return res;
 }
+// Krankheitstag: wie ein Feiertag, Vertragsstunden zum normalen Stundenlohn ohne Zuschlag
+function kpay(){return ftpay()}
 function upay(){return (+S.set.ct||0)*(+S.set.wage||0)*(1+(+S.set.uz||0)/100)}
 function calc(c,g){
   var span=Math.max(0,g-c),pause=pauseFor(span),net=Math.max(0,span-pause);
@@ -257,6 +262,7 @@ function render(){
   if(!mini){
     S.days.filter(function(x){return x.date.indexOf(monthPrefix())==0}).forEach(function(x){total+=x.pay;mins+=x.net});
     S.urlaub.filter(function(x){return x.date.indexOf(monthPrefix())==0}).forEach(function(){total+=upay();mins+=Math.round((+S.set.ct||0)*60)});
+    S.krank.filter(function(x){return x.date.indexOf(monthPrefix())==0}).forEach(function(){total+=kpay();mins+=Math.round((+S.set.ct||0)*60)});
     feiertageImMonat(monthPrefix()).forEach(function(){total+=ftpay()});
     if(o){
       var od=new Date(o.ts),c=kommen(od),g=r15(minOf(now));
@@ -299,10 +305,11 @@ function render(){
   document.getElementById('mn').disabled=viewMonth>=realMonth();
 
   var lst=curDays().filter(function(x){return x.date.indexOf(monthPrefix())==0});
-  if(!mini){lst=lst.concat(S.urlaub.filter(function(x){return x.date.indexOf(monthPrefix())==0}).map(function(x){return {id:x.id,date:x.date,c:-1,u:true}})).concat(feiertageImMonat(monthPrefix()));lst.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.c-b.c})}
+  if(!mini){lst=lst.concat(S.urlaub.filter(function(x){return x.date.indexOf(monthPrefix())==0}).map(function(x){return {id:x.id,date:x.date,c:-1,u:true}})).concat(S.krank.filter(function(x){return x.date.indexOf(monthPrefix())==0}).map(function(x){return {id:x.id,date:x.date,c:-1,k:true}})).concat(feiertageImMonat(monthPrefix()));lst.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.c-b.c})}
   lst.slice().reverse().forEach(function(x){
     if(x.f){var fd=x.date.split('-');html+='<div class="it"><div>'+fd[2]+'.'+fd[1]+'. · 🎉 '+x.f+'<span class="tag f">Feiertag</span><small>'+hm(Math.round((+S.set.ct||0)*60))+' h bezahlt · '+eur(ftpay())+'</small></div></div>';return}
     if(x.u){var ud=x.date.split('-');html+='<div class="it"><div>'+ud[2]+'.'+ud[1]+'. · 🌴 Urlaub<span class="tag u">Urlaub</span><small>'+hm(Math.round((+S.set.ct||0)*60))+' h · '+eur(upay())+'</small></div><span><button class="x" data-uv="'+x.id+'" aria-label="Löschen">✕</button></span></div>';return}
+    if(x.k){var kd=x.date.split('-');html+='<div class="it"><div>'+kd[2]+'.'+kd[1]+'. · 🤒 Krank<span class="tag k">Krank</span><small>'+hm(Math.round((+S.set.ct||0)*60))+' h · '+eur(kpay())+'</small></div><span><button class="x" data-kv="'+x.id+'" aria-label="Löschen">✕</button></span></div>';return}
     var d=x.date.split('-'),net=x.net,pay=x.pay,extra='';
     if(mini){var i=miniInfo(x);net=i.net;pay=i.pay;if(i.abzug)extra=' · Pause '+i.abzug+' Min.'}
     html+='<div class="it"><div>'+d[2]+'.'+d[1]+'. · '+hm(x.c)+'–'+hm(x.g%1440)+'<small>Netto '+hm(net)+' h · '+eur(pay)+extra+'</small></div><span><button class="x" data-ed="'+x.id+'" aria-label="Bearbeiten">✎</button><button class="x" data-id="'+x.id+'" aria-label="Löschen">✕</button></span></div>';
@@ -351,26 +358,27 @@ document.getElementById('out').onclick=function(){autoMsg='';ausstempeln(isMini(
 document.getElementById('list').onclick=function(e){
   var ed=e.target.closest?e.target.closest('[data-ed]'):null;
   if(ed){openEd(ed.getAttribute('data-ed'));return}
-  var uv=e.target.closest?e.target.closest('[data-uv]'):null;
+  var uv=e.target.closest?e.target.closest('[data-uv],[data-kv]'):null;
   if(uv){
-    pendingId=uv.getAttribute('data-uv');pendingU=true;
-    var ux=S.urlaub.filter(function(d){return String(d.id)===pendingId})[0];
-    if(ux){var up=ux.date.split('-');document.getElementById('dtx').textContent='Urlaubstag '+up[2]+'.'+up[1]+'. wirklich löschen?'}
+    pendingU=uv.hasAttribute('data-kv')?'krank':'urlaub';
+    pendingId=uv.getAttribute(pendingU==='krank'?'data-kv':'data-uv');
+    var ux=S[pendingU].filter(function(d){return String(d.id)===pendingId})[0];
+    if(ux){var up=ux.date.split('-');document.getElementById('dtx').textContent=(pendingU==='krank'?'Krankheitstag ':'Urlaubstag ')+up[2]+'.'+up[1]+'. wirklich löschen?'}
     document.getElementById('dlg').className='dlg on';return;
   }
   var b=e.target.closest?e.target.closest('[data-id]'):null;
   if(!b)return;
-  pendingU=false;
+  pendingU='';
   pendingId=b.getAttribute('data-id');
   var x=curDays().filter(function(d){return String(d.id)===pendingId})[0];
   if(x){var p=x.date.split('-');document.getElementById('dtx').textContent=(isMini()?'Minijob-':'')+'Eintrag vom '+p[2]+'.'+p[1]+'. ('+hm(x.c)+'–'+hm(x.g%1440)+') wirklich löschen?'+(isMini()?' In Excel bleibt er stehen und muss dort von Hand entfernt werden.':'')}
   document.getElementById('dlg').className='dlg on';
 };
-document.getElementById('no').onclick=function(){pendingId=null;pendingU=false;document.getElementById('dlg').className='dlg'};
+document.getElementById('no').onclick=function(){pendingId=null;pendingU='';document.getElementById('dlg').className='dlg'};
 document.getElementById('yes').onclick=function(){
   var flt=function(d){return String(d.id)!==pendingId};
-  if(pendingU)S.urlaub=S.urlaub.filter(flt);else if(isMini())S.mdays=S.mdays.filter(flt);else S.days=S.days.filter(flt);
-  pendingId=null;pendingU=false;document.getElementById('dlg').className='dlg';save();render();
+  if(pendingU)S[pendingU]=S[pendingU].filter(flt);else if(isMini())S.mdays=S.mdays.filter(flt);else S.days=S.days.filter(flt);
+  pendingId=null;pendingU='';document.getElementById('dlg').className='dlg';save();render();
 };
 var editId=null;
 function tm(v){var p=(v||'').split(':');return p.length==2?(+p[0])*60+(+p[1]):null}
@@ -405,12 +413,21 @@ document.getElementById('esv').onclick=function(){
 };
 document.getElementById('mp').onclick=function(){viewMonth=shiftMonth(viewMonth,-1);render()};
 document.getElementById('mn').onclick=function(){if(viewMonth<realMonth()){viewMonth=shiftMonth(viewMonth,1);render()}};
-document.getElementById('uadd').onclick=function(){
-  var t=dkey(new Date());
+// Ein Dialog für Urlaub und Krank (Von/Bis)
+var frei='urlaub';
+function openFrei(art){
+  frei=art;
+  var t=dkey(new Date()),k=art==='krank';
+  document.getElementById('utx').textContent=k?'Krank':'Urlaub eintragen';
+  document.getElementById('uhint').textContent=k
+    ?'Jeder Werktag (Mo–Fr) wird mit den Vertragsstunden zum normalen Stundenlohn vergütet, ohne Zuschlag. Gesetzliche Feiertage in Baden-Württemberg und Tage, an denen schon etwas eingetragen ist, werden ausgelassen.'
+    :'Jeder Werktag (Mo–Fr) wird mit den Vertragsstunden zum Stundenlohn plus Urlaubszuschlag vergütet. Gesetzliche Feiertage in Baden-Württemberg und Krankheitstage werden automatisch ausgelassen.';
   document.getElementById('uf').value=t;document.getElementById('ut').value=t;
   document.getElementById('umsg').textContent='';
   document.getElementById('udlg').className='dlg on';
-};
+}
+document.getElementById('uadd').onclick=function(){openFrei('urlaub')};
+document.getElementById('kadd').onclick=function(){openFrei('krank')};
 document.getElementById('uno').onclick=function(){document.getElementById('udlg').className='dlg'};
 document.getElementById('usv').onclick=function(){
   var a=document.getElementById('uf').value,b=document.getElementById('ut').value,m=document.getElementById('umsg');
@@ -418,15 +435,20 @@ document.getElementById('usv').onclick=function(){
   if(b<a){m.textContent='Das Bis-Datum liegt vor dem Von-Datum.';return}
   var pa=a.split('-'),pb=b.split('-'),d=new Date(+pa[0],+pa[1]-1,+pa[2]),e=new Date(+pb[0],+pb[1]-1,+pb[2]);
   if((e-d)/864e5>400){m.textContent='Zeitraum zu lang (max. 400 Tage).';return}
-  var n=0,have={},ft=[];S.urlaub.forEach(function(x){have[x.date]=1});
+  var n=0,have={},ft=[],belegt=[],liste=S[frei];liste.forEach(function(x){have[x.date]=1});
+  // Kein Tag doppelt bezahlt: Krank nicht auf Urlaubs- oder Arbeitstage, Urlaub nicht auf Krankheitstage
+  var sperre={};
+  if(frei==='krank'){S.urlaub.forEach(function(x){sperre[x.date]='Urlaub'});S.days.forEach(function(x){sperre[x.date]='Arbeit'});if(S.open)sperre[dkey(new Date(S.open.ts))]='Arbeit'}
+  else S.krank.forEach(function(x){sperre[x.date]='Krank'});
   for(;d<=e;d.setDate(d.getDate()+1)){
     var w=d.getDay(),k=dkey(d);
     if(w<1||w>5)continue;
     if(feiertag(k)){ft.push(pad(d.getDate())+'.'+pad(d.getMonth()+1)+'. '+feiertag(k));continue}
-    if(!have[k]){S.urlaub.push({id:Date.now()+n,date:k});n++}
+    if(sperre[k]){belegt.push(pad(d.getDate())+'.'+pad(d.getMonth()+1)+'. '+sperre[k]);continue}
+    if(!have[k]){liste.push({id:Date.now()+n,date:k});n++}
   }
-  S.urlaub.sort(function(x,y){return x.date<y.date?-1:x.date>y.date?1:0});
-  if(!n){m.textContent='Keine neuen Werktage im Zeitraum'+(ft.length?' (Feiertag: '+ft.join(', ')+').':'.');return}
+  liste.sort(function(x,y){return x.date<y.date?-1:x.date>y.date?1:0});
+  if(!n){m.textContent='Keine neuen Werktage im Zeitraum'+(ft.length?' (Feiertag: '+ft.join(', ')+')':'')+(belegt.length?' (schon eingetragen: '+belegt.join(', ')+')':'')+'.';return}
   document.getElementById('udlg').className='dlg';save();render();
 };
 var f={wage:'wage',ot:'ot',ct:'ct',uz:'uz'};
@@ -437,7 +459,7 @@ Object.keys(f).forEach(function(k){
 
 /* ---------- Export für Excel ----------
    Minijob:  Minijob_JJJJMMTT-HHMMSS.csv   Spalten: ID;Datum;Kommen;Gehen;Pausenabzug (Min.)
-   Hauptjob: Hauptjob_JJJJMMTT-HHMMSS.csv  Spalten: ID;Datum;Kommen;Gehen;Art (Arbeit/Urlaub)
+   Hauptjob: Hauptjob_JJJJMMTT-HHMMSS.csv  Spalten: ID;Datum;Kommen;Gehen;Art (Arbeit/Urlaub/Krank)
    Die Excel-Makros übernehmen sie beim Öffnen ins passende Monatsblatt. */
 var DL=null;try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(function(d){DL=d}).catch(function(){})}catch(e){}
 function csvDatum(k){var d=k.split('-');return d[2]+'.'+d[1]+'.'+d[0]}
@@ -451,10 +473,11 @@ function exportMini(nachGehen){
   csvSpeichern('Minijob',zeilen,nachGehen);
 }
 function exportHaupt(nachGehen){
-  if(!S.days.length&&!S.urlaub.length){document.getElementById('xmsg').textContent='Keine Hauptjob-Einträge vorhanden.';return}
+  if(!S.days.length&&!S.urlaub.length&&!S.krank.length){document.getElementById('xmsg').textContent='Keine Hauptjob-Einträge vorhanden.';return}
   var zeilen=['ID;Datum;Kommen;Gehen;Art'];
   S.days.forEach(function(x){zeilen.push(x.id+';'+csvDatum(x.date)+';'+hm(x.c)+';'+hm(x.g%1440)+';Arbeit')});
   S.urlaub.forEach(function(x){zeilen.push(x.id+';'+csvDatum(x.date)+';;;Urlaub')});
+  S.krank.forEach(function(x){zeilen.push(x.id+';'+csvDatum(x.date)+';;;Krank')});
   csvSpeichern('Hauptjob',zeilen,nachGehen);
 }
 function csvSpeichern(art,zeilen,nachGehen){

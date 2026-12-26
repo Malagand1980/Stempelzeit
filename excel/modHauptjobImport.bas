@@ -6,7 +6,7 @@ Option Explicit
 ' Entwicklertools > Makros > HauptjobImportieren auch von Hand gestartet werden.
 '
 ' CSV-Datei: Hauptjob_JJJJMMTT-HHMMSS.csv, Spalten ID;Datum;Kommen;Gehen;Art
-' (Art = Arbeit oder Urlaub; bei Urlaub sind Kommen und Gehen leer)
+' (Art = Arbeit, Urlaub oder Krank; bei Urlaub und Krank sind Kommen und Gehen leer)
 
 ' Ordner, in denen nach Hauptjob_*.csv gesucht wird (alle vorhandenen werden durchsucht)
 Private Const ORDNER_1 As String = "K:\Meine Ablage\Claude-Ablage\Stempelzeit\Hauptjob"
@@ -103,7 +103,7 @@ End Sub
 Private Sub DateiEinlesen(ByVal pfad As String, ByRef neu As Long, ByRef geaendert As Long, _
                           ByRef blaetter As Long, ByRef fehler As String)
     Dim stream As Object, inhalt As String, zeilen() As String, t() As String
-    Dim i As Long, d As Date, kommen As Variant, gehen As Variant, urlaub As Boolean
+    Dim i As Long, d As Date, kommen As Variant, gehen As Variant, frei As String
 
     Set stream = CreateObject("ADODB.Stream")
     stream.Type = 2
@@ -120,41 +120,45 @@ Private Sub DateiEinlesen(ByVal pfad As String, ByRef neu As Long, ByRef geaende
             t = Split(zeilen(i), ";")
             If UBound(t) >= 4 Then
                 d = DateSerial(CInt(Mid(t(1), 7, 4)), CInt(Mid(t(1), 4, 2)), CInt(Left(t(1), 2)))
-                urlaub = (LCase(Trim(t(4))) = "urlaub")
-                If urlaub Or Len(t(2)) < 5 Or Len(t(3)) < 5 Then
+                Select Case LCase(Trim(t(4)))
+                    Case "urlaub": frei = "Urlaub"
+                    Case "krank": frei = "Krank"
+                    Case Else: frei = ""
+                End Select
+                If frei <> "" Or Len(t(2)) < 5 Or Len(t(3)) < 5 Then
                     kommen = Empty: gehen = Empty
                 Else
                     kommen = CDbl(TimeSerial(CInt(Left(t(2), 2)), CInt(Mid(t(2), 4, 2)), 0))
                     gehen = CDbl(TimeSerial(CInt(Left(t(3), 2)), CInt(Mid(t(3), 4, 2)), 0))
                 End If
-                EintragSchreiben CStr(t(0)), d, kommen, gehen, urlaub, neu, geaendert, blaetter, fehler
+                EintragSchreiben CStr(t(0)), d, kommen, gehen, frei, neu, geaendert, blaetter, fehler
             End If
         End If
     Next i
 End Sub
 
 Private Sub EintragSchreiben(ByVal id As String, ByVal d As Date, ByVal kommen As Variant, ByVal gehen As Variant, _
-                             ByVal urlaub As Boolean, ByRef neu As Long, ByRef geaendert As Long, _
+                             ByVal art As String, ByRef neu As Long, ByRef geaendert As Long, _
                              ByRef blaetter As Long, ByRef fehler As String)
-    Dim ws As Worksheet, r As Long, ziel As Long, art As String
+    Dim ws As Worksheet, r As Long, ziel As Long
 
     Set ws = MonatsblattHolen(d, blaetter, fehler)
     If ws Is Nothing Then Exit Sub
-    art = IIf(urlaub, "Urlaub", "")
+    If art = "Krank" Then KrankVorbereiten ws
 
     ' 1. Schon über die App-ID vorhanden?
     For r = ERSTE_ZEILE To LETZTE_ZEILE
         If CStr(ws.Range(ID_SPALTE & r).Value) = id Then ziel = r: Exit For
     Next r
 
-    ' 2. Von Hand eingetragen (ohne ID): gleicher Tag und gleiche Kommen-Zeit bzw. gleicher Urlaubstag
+    ' 2. Von Hand eingetragen (ohne ID): gleicher Tag und gleiche Kommen-Zeit bzw. gleicher Urlaubs-/Krankheitstag
     If ziel = 0 Then
         For r = ERSTE_ZEILE To LETZTE_ZEILE
             If CStr(ws.Range(ID_SPALTE & r).Value) = "" And IsDate(ws.Range("B" & r).Value) Then
                 If Int(ws.Range("B" & r).Value) = Int(d) Then
-                    If urlaub Then
-                        If ws.Range("E" & r).Value = "Urlaub" Then ziel = r: Exit For
-                    ElseIf ws.Range("E" & r).Value <> "Urlaub" And IsNumeric(ws.Range("C" & r).Value) _
+                    If art <> "" Then
+                        If ws.Range("E" & r).Value = art Then ziel = r: Exit For
+                    ElseIf ws.Range("E" & r).Value <> "Urlaub" And ws.Range("E" & r).Value <> "Krank" And IsNumeric(ws.Range("C" & r).Value) _
                            And Not IsEmpty(ws.Range("C" & r).Value) Then
                         If Abs(ws.Range("C" & r).Value - kommen) < 0.0001 Then ziel = r: Exit For
                     End If
@@ -187,6 +191,44 @@ Private Sub EintragSchreiben(ByVal id As String, ByVal d As Date, ByVal kommen A
     ws.Range("D" & ziel).Value = gehen
     ws.Range("E" & ziel).Value = art
     ws.Range(ID_SPALTE & ziel).Value = id
+End Sub
+
+' Rüstet ein Monatsblatt aus einer älteren Vorlage für Krankheitstage nach:
+' Vertragsstunden x Stundenlohn ohne Zuschlag, Sollstunden ohne Krankheitstage.
+Private Sub KrankVorbereiten(ByVal ws As Worksheet)
+    Dim r As Long, f As String
+
+    If ws.Range("I5").Value = "Krankheitstage" Then Exit Sub
+    ws.Range("I5").Font.Size = ws.Range("G5").Font.Size
+    ws.Range("I5").Font.Color = ws.Range("G5").Font.Color
+    ws.Range("I6").Font.Size = ws.Range("G6").Font.Size
+    ws.Range("I6").Font.Color = ws.Range("G6").Font.Color
+    ws.Range("I5:I6").HorizontalAlignment = xlCenter
+    ws.Range("I5").VerticalAlignment = xlBottom
+    ws.Range("I6").NumberFormat = "0"
+    ws.Range("I5").Value = "Krankheitstage"
+    ws.Range("I6").Formula = "=COUNTIF(E" & ERSTE_ZEILE & ":E" & LETZTE_ZEILE & ",""Krank"")"
+    ws.Range("D6").Formula = "=(F6-G6-I6)*E4"
+
+    For r = ERSTE_ZEILE To LETZTE_ZEILE
+        f = ws.Range("J" & r).Formula
+        ws.Range("J" & r).Formula = "=IF(AND(B" & r & "<>"""",E" & r & "=""Krank""),$E$4*$C$4," & Mid(f, 2) & ")"
+    Next r
+
+    ' Auswahlliste und Farbe (nur Aussehen; der Import läuft auch ohne)
+    On Error Resume Next
+    With ws.Range("E" & ERSTE_ZEILE & ":E" & LETZTE_ZEILE).Validation
+        .Delete
+        .Add Type:=xlValidateList, AlertStyle:=xlValidAlertStop, Formula1:="Arbeit,Urlaub,Krank"
+        .IgnoreBlank = True
+    End With
+    For r = ERSTE_ZEILE To LETZTE_ZEILE
+        With ws.Range("B" & r & ":K" & r).FormatConditions.Add(Type:=xlExpression, Formula1:="=$E$" & r & "=""Krank""")
+            .Interior.Color = RGB(255, 228, 204)
+            .Font.Color = RGB(154, 52, 18)
+        End With
+    Next r
+    On Error GoTo 0
 End Sub
 
 Private Function GleicheZeit(ByVal a As Variant, ByVal b As Variant) As Boolean

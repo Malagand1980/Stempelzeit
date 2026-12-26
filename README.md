@@ -26,7 +26,7 @@ Diese Datei beschreibt den aktuellen Stand der App, damit in diesem Projekt dire
   - ✎ bearbeitet Datum, Kommen und Gehen (Eintrag wird neu berechnet).
   - ✕ löscht nach Nachfrage in einem eigenen Dialog (kein Browser-`confirm`, das war auf dem Handy blockiert).
   - „+ Eintrag hinzufügen“ für vergessene Stempelungen (Marcel stempelt in der Firma an der Stempeluhr und vergisst es manchmal in der App).
-  - „🌴 Urlaub eintragen“ mit Von- und Bis-Datum.
+  - „🌴 Urlaub eintragen“ und „🤒 Krank“ mit Von- und Bis-Datum (nur Hauptjob).
 - **Monats-Historie:** Pfeile ‹ › blättern durch die Monate. Über der Liste steht der Monatsname mit Monatsbrutto in Klammern, z. B. „September 2026 (1.234,56 €)“. Weiter als der aktuelle Monat geht es nicht.
 - **Untere Leiste:** links der Countdown, Mitte „Stunden (Monat)“ im Format Std:Min, rechts „Brutto bisher (Monat)“. Beide Summen gelten für den angezeigten Monat.
 
@@ -61,9 +61,16 @@ Diese Datei beschreibt den aktuellen Stand der App, damit in diesem Projekt dire
 
 - Jeder Werktag (Montag bis Freitag) im Zeitraum wird ein Urlaubseintrag.
 - Vergütung pro Tag: 7,5 Std. × Stundenlohn × (1 + Urlaubszuschlag) = 7,5 × 25 € × 1,30 = **243,75 €**.
-- Urlaubstage zählen zum Monatsbrutto, aber **nicht** zu „Stunden (Monat)“.
+- Urlaubstage zählen zum Monatsbrutto und mit den Vertragsstunden zu „Stunden (Monat)“.
 - Urlaubseinträge haben kein ✎, nur ✕.
 - Gesetzliche Feiertage in Baden-Württemberg (Neujahr, Heilige Drei Könige, Karfreitag, Ostermontag, 1. Mai, Christi Himmelfahrt, Pfingstmontag, Fronleichnam, 3. Oktober, Allerheiligen, 1. und 2. Weihnachtstag) werden beim Eintragen ausgelassen. Bewegliche Feiertage werden aus dem Ostersonntag berechnet.
+
+## Krank
+
+- Jeder Werktag (Montag bis Freitag) im Zeitraum wird ein Krankheitstag. Ausgelassen werden Feiertage und Tage, an denen schon Urlaub oder Arbeit eingetragen ist.
+- Vergütung wie ein Feiertag: Vertragsstunden × Stundenlohn, ohne Zuschlag (7,5 × 25 € = **187,50 €**).
+- Zählt zum Monatsbrutto und wie Urlaub mit den Vertragsstunden zu „Stunden (Monat)“.
+- Gespeichert in `krank: [ { id, date } ]`, im Export Art „Krank“. Das Excel-Makro und das Google-Script rüsten ältere Monatsblätter beim ersten Krankheitstag selbst nach.
 
 ## Countdown
 
