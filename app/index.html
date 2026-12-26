@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070b16">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<title>Stempelzeit © Marcel Diez</title>
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="description" content="Kommen und Gehen stempeln für Hauptjob und Minijob, mit Pausen, Überstunden, Urlaub und Bruttolohn. Auf Wunsch mit eigener Google-Tabelle.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--tx:#1a1c20;--mu:#6b7280;--gr:#1f9d4c;--rd:#d93025;--ln:#e2e4e8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111317;--card:#1b1e24;--tx:#eceef2;--mu:#9aa1ad;--ln:#2a2e36}}
+:root[data-theme="dark"]{--bg:#111317;--card:#1b1e24;--tx:#eceef2;--mu:#9aa1ad;--ln:#2a2e36}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:16px 16px 150px;max-width:520px;margin:0 auto}
+h1{font-size:20px;margin:4px 0 14px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:14px;margin-bottom:14px}
+.status{color:var(--mu);margin:0 0 12px;min-height:22px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{font:inherit;border:0;border-radius:14px;padding:22px 8px;font-size:20px;font-weight:700;color:#fff;cursor:pointer}
+#in{background:var(--gr)}#out{background:var(--rd)}
+button:disabled{opacity:.35}
+.row{display:flex;gap:12px}
+.row label{flex:1;font-size:13px;color:var(--mu)}
+input{width:100%;font:inherit;font-size:17px;padding:10px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);margin-top:4px}
+.h{font-size:13px;color:var(--mu);margin:0 0 8px;text-transform:uppercase;letter-spacing:.04em}
+.it{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--ln);font-size:15px}
+.it:first-of-type{border-top:0}
+.it small{color:var(--mu);display:block}
+.x{background:none;color:var(--mu);padding:6px 10px;font-size:18px;font-weight:400}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--ln);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+.bar>div{max-width:520px;margin:0 auto;display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.bar .l{font-size:11px;color:var(--mu)}
+.bar .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.over{color:var(--rd)}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+.dlg.on{display:flex}
+.dlg .box{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:18px;width:100%;max-width:360px}
+.dlg p{margin:0 0 14px;font-size:17px}
+.dlg .btns button{padding:14px 8px;font-size:17px}
+#no{background:var(--mu)}#yes{background:var(--rd)}
+:root:root:root{--bg:#070b16;--card:rgba(255,255,255,.05);--tx:#e8f1ff;--mu:#8fa3c4;--gr:#00e08a;--rd:#ff3d6e;--ln:rgba(120,200,255,.2);--cy:#38e8ff;--vi:#8b5cff;--am:#ffb43d;color-scheme:dark}
+html{background:#070b16}
+body{background:transparent}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(600px 400px at 85% -5%,rgba(139,92,255,.38),transparent 60%),radial-gradient(500px 400px at -10% 40%,rgba(56,232,255,.22),transparent 60%),radial-gradient(500px 400px at 100% 100%,rgba(0,224,138,.16),transparent 60%),linear-gradient(rgba(120,200,255,.06) 1px,transparent 1px) 0 0/36px 36px,linear-gradient(90deg,rgba(120,200,255,.06) 1px,transparent 1px) 0 0/36px 36px,#070b16}
+h1,#clk,button,.h,.bar .v{font-family:Orbitron,system-ui,sans-serif}
+h1{font-size:18px;letter-spacing:.1em;text-transform:uppercase;margin:4px 0 2px;background:linear-gradient(90deg,var(--cy),var(--vi));-webkit-background-clip:text;background-clip:text;color:transparent}
+#clk{font-size:40px;font-weight:700;margin:0 0 14px;text-shadow:0 0 18px rgba(56,232,255,.55);font-variant-numeric:tabular-nums}
+.card{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 0 24px rgba(56,232,255,.07),inset 0 1px 0 rgba(255,255,255,.06)}
+button{letter-spacing:.06em;text-transform:uppercase;font-size:16px}
+#in{background:linear-gradient(135deg,#00e08a,#00a8a0);color:#02150e;box-shadow:0 0 22px rgba(0,224,138,.45)}
+#out{background:linear-gradient(135deg,#ff3d6e,#c1207f);box-shadow:0 0 22px rgba(255,61,110,.45)}
+button:disabled{opacity:.3;box-shadow:none}
+input{background:rgba(255,255,255,.06)}
+input:focus{outline:0;border-color:var(--cy);box-shadow:0 0 12px rgba(56,232,255,.4)}
+.h{color:var(--cy);font-size:11px}
+.bar{background:rgba(9,14,28,.72);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 -6px 30px rgba(56,232,255,.12)}
+.bar .v{font-size:15px;color:var(--cy);text-shadow:0 0 12px rgba(56,232,255,.6)}
+#gross{color:var(--gr);text-shadow:0 0 12px rgba(0,224,138,.6)}
+.bar .v.over{color:var(--rd);text-shadow:0 0 12px rgba(255,61,110,.7)}
+.dlg .box{background:#0e1426}
+.dlg .btns button{font-size:14px}
+.dlg .box label{font-size:13px;color:var(--mu);display:block}
+#emsg{color:var(--rd);margin:0 0 10px;font-size:14px}
+#eno{background:var(--mu)}#esv{background:var(--gr);color:#02150e}
+#uno,#gno{background:var(--mu)}#usv,#gja{background:var(--gr);color:#02150e}
+#umsg{color:var(--rd);margin:0 0 10px;font-size:14px}
+.tag.u{color:var(--cy);border-color:rgba(56,232,255,.5)}
+.tag.k{color:#ffd0a6;border-color:rgba(255,150,80,.5)}
+.tag.f{color:#ffb4d0;border-color:rgba(255,120,170,.5)}
+.x+.x{padding-left:4px}
+.mnav{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.mnav .x{font-size:26px;color:var(--cy);padding:2px 10px}
+#mh{text-align:center;line-height:1.5}
+/* Umschalter Hauptjob / Minijob */
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;margin-bottom:14px;border:1px solid var(--ln);border-radius:14px;background:rgba(255,255,255,.04)}
+.seg button{padding:11px 6px;font-size:13px;background:none;color:var(--mu);box-shadow:none;border-radius:10px}
+.seg button.on{background:rgba(56,232,255,.16);color:var(--cy);box-shadow:inset 0 0 0 1px rgba(56,232,255,.45)}
+.seg button.on.mini{background:rgba(255,180,61,.16);color:var(--am);box-shadow:inset 0 0 0 1px rgba(255,180,61,.5)}
+.hint{font-size:12px;color:var(--mu);margin:8px 0 0}
+.tag{display:inline-block;font-size:11px;color:var(--am);border:1px solid rgba(255,180,61,.5);border-radius:6px;padding:0 5px;margin-left:6px;font-family:system-ui,sans-serif}
+#sync{font-size:13px;color:var(--cy);margin:0 0 8px;min-height:18px}
+.copy{text-align:left;font-size:11px;letter-spacing:.08em;color:var(--mu);margin:0 0 6px}
+.wide{margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(56,232,255,.12);color:var(--cy);border:1px solid var(--ln)}
+.gruen{background:rgba(0,224,138,.14);color:var(--gr)}
+.leise{background:rgba(56,232,255,.06);color:var(--mu)}
+a.wide{display:block;text-align:center;text-decoration:none;border-radius:14px;font-family:Orbitron,system-ui,sans-serif;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+a{color:var(--cy)}
+[hidden]{display:none!important}
+#xmsg{font-size:12px;color:var(--mu);margin:6px 0 0;text-align:center;min-height:16px}
+.mini-only{display:none}
+body.mini .mini-only{display:block}
+body.mini .haupt-only{display:none}
+</style>
+</head>
+<body>
+<h1>Stempelzeit</h1>
+<div class="copy">© Marcel Diez</div>
+<div id="sync" role="status"></div>
+<div id="clk">00:00:00</div>
+
+<div class="seg">
+  <button id="mh-haupt">Hauptjob</button>
+  <button id="mh-mini">Minijob</button>
+</div>
+
+<div class="card">
+  <p class="status" id="st">Nicht eingestempelt</p>
+  <div class="btns">
+    <button id="in">Kommen</button>
+    <button id="out">Gehen</button>
+  </div>
+  <p class="hint" id="other"></p>
+</div>
+
+<div class="card">
+  <p class="h">Einstellungen</p>
+  <div class="haupt-only">
+    <div class="row">
+      <label>Stundenlohn (€)<input id="wage" type="number" inputmode="decimal" step="0.01"></label>
+      <label>Überstunden-Zuschlag (%)<input id="ot" type="number" inputmode="decimal" step="1"></label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label>Vertrag (Std./Tag)<input id="ct" type="number" inputmode="decimal" step="0.25"></label>
+      <label>Urlaubszuschlag (%)<input id="uz" type="number" inputmode="decimal" step="1"></label>
+    </div>
+    <p class="hint" id="erst"></p>
+    <p class="hint">Änderungen gelten ab heute. Frühere Tage behalten ihren Verdienst.</p>
+    <div id="hist"></div>
+  </div>
+  <div class="mini-only">
+    <label style="font-size:13px;color:var(--mu)">Stundenlohn Minijob (€)<input id="mw" type="number" inputmode="decimal" step="0.01"></label>
+    <p class="hint" id="mlohn"></p>
+    <p class="hint">Pause: Kommst du mit Haupt- und Minijob am selben Tag über 9 Stunden Anwesenheit, wird die zusätzliche Viertelstunde beim Minijob abgezogen.</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="mnav"><button class="x" id="mp" aria-label="Vorheriger Monat">‹</button><p class="h" id="mh" style="margin:0">Dieser Monat</p><button class="x" id="mn" aria-label="Nächster Monat">›</button></div>
+  <div id="list"></div>
+  <button id="add" style="margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(56,232,255,.12);color:var(--cy);border:1px solid var(--ln)">+ Eintrag hinzufügen</button>
+  <button class="haupt-only" id="uadd" style="margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(139,92,255,.15);color:#c4b0ff;border:1px solid var(--ln)">🌴 Urlaub eintragen</button>
+  <button class="haupt-only" id="kadd" style="margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(255,140,70,.14);color:#ffc79a;border:1px solid var(--ln)">🤒 Krank</button>
+</div>
+
+<div class="card" id="gkarte" hidden>
+  <p class="h">Google-Tabelle</p>
+  <p class="hint" id="gtext" style="margin:0"></p>
+  <button class="wide gruen" id="gan">Mit Google verbinden</button>
+  <button class="wide gruen" id="gjetzt" hidden>Jetzt übertragen</button>
+  <a class="wide" id="gl-Hauptjob" target="_blank" rel="noopener" hidden>Hauptjob-Tabelle öffnen</a>
+  <a class="wide" id="gl-Minijob" target="_blank" rel="noopener" hidden>Minijob-Tabelle öffnen</a>
+  <button class="wide leise" id="gaus" hidden>Verbindung trennen</button>
+</div>
+
+<div class="card">
+  <p class="h">Sicherung</p>
+  <p class="hint" style="margin:0">Speichert alle Zeiten des gewählten Jobs in eine Datei, zum Beispiel vor einem Handywechsel.</p>
+  <button class="wide" id="xp">Als Datei sichern</button>
+  <button class="wide leise" id="im">Sicherung einlesen</button>
+  <input id="imf" type="file" accept=".csv,text/csv,text/plain,text/comma-separated-values" multiple hidden>
+  <p id="xmsg"></p>
+  <button class="wide" id="inst" hidden>Als App installieren</button>
+  <p class="hint" style="text-align:center"><a href="hilfe.html">Anleitung und Datenschutz</a></p>
+</div>
+
+<div class="bar"><div>
+  <div><div class="l">9-Std.-Countdown</div><div class="v" id="cd">–</div></div>
+  <div style="text-align:center"><div class="l" id="hl">Stunden (Monat)</div><div class="v" id="hrs">00:00</div></div>
+  <div style="text-align:right"><div class="l" id="gl">Brutto bisher (Monat)</div><div class="v" id="gross">0,00 €</div></div>
+</div></div>
+
+<div class="dlg" id="dlg"><div class="box"><p id="dtx">Eintrag wirklich löschen?</p><div class="btns"><button id="no">Abbrechen</button><button id="yes">Löschen</button></div></div></div>
+<div class="dlg" id="edlg"><div class="box"><p id="etx">Eintrag bearbeiten</p><label>Datum<input id="ed" type="date"></label><div class="row" style="margin:10px 0"><label>Kommen<input id="ec" type="time"></label><label>Gehen<input id="eg" type="time"></label></div><p id="emsg"></p><div class="btns"><button id="eno">Abbrechen</button><button id="esv">Speichern</button></div></div></div>
+
+<div class="dlg" id="udlg"><div class="box"><p id="utx">Urlaub eintragen</p><div class="row" style="margin:10px 0"><label>Von<input id="uf" type="date"></label><label>Bis<input id="ut" type="date"></label></div><p class="hint" id="uhint" style="margin:0 0 10px"></p><p id="umsg"></p><div class="btns"><button id="uno">Abbrechen</button><button id="usv">Speichern</button></div></div></div>
+
+<div class="dlg" id="gdlg"><div class="box"><p id="gdt"></p><p class="hint" id="gdh" style="margin:0 0 12px"></p><div class="btns"><button id="gno">Abbrechen</button><button id="gja">Verbinden</button></div></div></div>
+
+<script>
+// Eigener Schlüssel: liegt auf derselben Adresse wie die private Fassung und darf deren Daten nie berühren
+var KEY='stempelzeit-app-v1';
+var S={open:null,days:[],set:{wage:0,mw:0,ot:25,ct:7.5,uz:30}};
+try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(p&&p.set){S=p}}}catch(e){}
+if(!S.mdays)S.mdays=[];
+if(!S.urlaub)S.urlaub=[];
+if(!S.krank)S.krank=[];
+// Frühere Einstellungen: S.hist['JJJJ-MM-TT'] = Werte, die für alle Tage VOR diesem Datum galten
+if(!S.hist)S.hist={};
+if(S.mopen===undefined)S.mopen=null;
+if(S.mode!=='mini')S.mode='haupt';
+var lastHtml='',pendingId=null,pendingU='';   // pendingU: 'urlaub', 'krank' oder '' (Stempeleintrag)
+function lokalSpeichern(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(){lokalSpeichern();if(window.googleGeaendert)googleGeaendert()}
+function pad(n){return (n<10?'0':'')+n}
+function hm(m){return pad(Math.floor(m/60))+':'+pad(m%60)}
+function eur(x){return x.toLocaleString('de-DE',{style:'currency',currency:'EUR'})}
+function dkey(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function r15(m){var r=m%15,b=m-r;return r>=11?b+15:b}
+function minOf(d){return d.getHours()*60+d.getMinutes()}
+function rK(m){var r=m%15,b=m-r;return r>=5?b+15:b}
+function kommen(d){return rK(minOf(d))}
+function pauseFor(span){return span>540?45:(span>360?30:0)}
+/* Gesetzliche Feiertage Baden-Württemberg; bewegliche aus dem Ostersonntag (Gauß/Meeus) */
+var FTC={};
+function feiertage(y){
+  if(FTC[y])return FTC[y];
+  var a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
+      h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
+      mo=Math.floor((h+l-7*m+114)/31),da=(h+l-7*m+114)%31+1,t={};
+  function fix(mm,dd,n){t[y+'-'+pad(mm)+'-'+pad(dd)]=n}
+  function os(off,n){t[dkey(new Date(y,mo-1,da+off))]=n}
+  fix(1,1,'Neujahr');fix(1,6,'Heilige Drei Könige');fix(5,1,'Tag der Arbeit');fix(10,3,'Tag der Deutschen Einheit');
+  fix(11,1,'Allerheiligen');fix(12,25,'1. Weihnachtstag');fix(12,26,'2. Weihnachtstag');
+  os(-2,'Karfreitag');os(1,'Ostermontag');os(39,'Christi Himmelfahrt');os(50,'Pfingstmontag');os(60,'Fronleichnam');
+  return FTC[y]=t;
+}
+function feiertag(k){return feiertage(+k.slice(0,4))[k]||''}
+// Einstellungen, die am Tag d galten: eine Lohnänderung wirkt nie rückwirkend
+function setAm(d){var ab=Object.keys(S.hist).filter(function(k){return k>d}).sort()[0];return ab?S.hist[ab]:S.set}
+function ctMin(d){return Math.round((+setAm(d).ct||0)*60)}
+// Bezahlte Feiertage (Mo–Fr) im Monat p; im laufenden Monat nur bis heute
+function ftpay(d){var e=setAm(d);return (+e.ct||0)*(+e.wage||0)}
+function feiertageImMonat(p){
+  var a=p.split('-'),y=+a[0],m=+a[1],t=feiertage(y),heute=dkey(new Date()),res=[];
+  Object.keys(t).sort().forEach(function(k){
+    if(k.indexOf(p)!==0||k>heute)return;
+    var w=new Date(y,m-1,+k.slice(8,10)).getDay();
+    if(w>=1&&w<=5)res.push({id:'ft'+k,date:k,c:-2,f:t[k]});
+  });
+  return res;
+}
+// Krankheitstag: wie ein Feiertag, Vertragsstunden zum normalen Stundenlohn ohne Zuschlag
+function kpay(d){return ftpay(d)}
+function upay(d){return ftpay(d)*(1+(+setAm(d).uz||0)/100)}
+function calc(c,g,d){
+  var span=Math.max(0,g-c),pause=pauseFor(span),net=Math.max(0,span-pause);
+  var e=setAm(d),lim=ctMin(d),reg=Math.min(net,lim),ov=Math.max(0,net-lim);
+  var w=+e.wage||0,z=1+(+e.ot||0)/100;
+  return {net:net,pay:reg/60*w+ov/60*w*z};
+}
+
+/* ---------- Minijob ---------- */
+// Anwesenheit und bereits abgezogene Pause im Hauptjob an einem Tag
+function hauptAmTag(date,live){
+  var span=0,pause=0;
+  S.days.forEach(function(x){if(x.date===date){var s=Math.max(0,x.g-x.c);span+=s;pause+=pauseFor(s)}});
+  if(live){span+=live.span;pause+=pauseFor(live.span)}
+  return {span:span,pause:pause};
+}
+// Pausenabzug für alle Minijob-Einträge eines Tages:
+// Gesamtanwesenheit (Haupt + Mini) bestimmt die Pause, abzüglich der Pause, die schon im Hauptjob abgezogen wurde.
+function miniTag(date,extra){
+  var h=hauptAmTag(date),liste=S.mdays.filter(function(x){return x.date===date});
+  if(extra)liste=liste.concat([extra]);
+  liste.sort(function(a,b){return a.c-b.c});
+  var span=h.span,schon=h.pause,res={};
+  liste.forEach(function(x){
+    var s=Math.max(0,x.g-x.c);span+=s;
+    var abzug=Math.min(s,Math.max(0,pauseFor(span)-schon));schon+=abzug;
+    var net=s-abzug;
+    res[x.id]={span:s,abzug:abzug,net:net,pay:net/60*mlohn(date)};
+  });
+  return res;
+}
+// Eigener Minijob-Lohn; leer = wie im Hauptjob
+function mlohn(d){var e=setAm(d);return +e.mw||+e.wage||0}
+function miniInfo(x){return miniTag(x.date)[x.id]}
+
+function realMonth(){var n=new Date();return n.getFullYear()+'-'+pad(n.getMonth()+1)}
+var viewMonth=realMonth();
+function monthPrefix(){return viewMonth}
+var MN=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+function monthLabel(p){var a=p.split('-');return MN[+a[1]-1]+' '+a[0]}
+function shiftMonth(p,d){var a=p.split('-'),dt=new Date(+a[0],+a[1]-1+d,1);return dt.getFullYear()+'-'+pad(dt.getMonth()+1)}
+function isMini(){return S.mode==='mini'}
+function curDays(){return isMini()?S.mdays:S.days}
+
+// Liste der früheren Werte unter den Einstellungen
+function tagVor(k){var a=k.split('-'),d=new Date(+a[0],+a[1]-1,+a[2]-1);return pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'+d.getFullYear()}
+var lastHist='';
+function histZeigen(){
+  var t=Object.keys(S.hist).sort().reverse().map(function(k){
+    var e=werte(S.hist[k]);
+    return '<div class="it"><div>Bis '+tagVor(k)+': '+eur(e.wage)+'<small>'+zahlDe(e.ct)+' Std. · Überstunden +'+zahlDe(e.ot)+' % · Urlaub +'+zahlDe(e.uz)+' %'+(e.mw?' · Minijob '+eur(e.mw):'')+'</small></div><span><button class="x" data-h="'+k+'" aria-label="Löschen">✕</button></span></div>';
+  }).join('');
+  if(t!==lastHist){document.getElementById('hist').innerHTML=t;lastHist=t}
+}
+function zahlDe(x){return x.toLocaleString('de-DE')}
+
+function render(){
+  histZeigen();
+  var now=new Date(),total=0,mins=0,html='',mini=isMini(),o=mini?S.mopen:S.open;
+  document.body.className=mini?'mini':'';
+  document.getElementById('mh-haupt').className=mini?'':'on';
+  document.getElementById('mh-mini').className=mini?'on mini':'';
+  document.getElementById('clk').textContent=pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds());
+  var st=document.getElementById('st'),cd=document.getElementById('cd');
+
+  if(!mini){
+    S.days.filter(function(x){return x.date.indexOf(monthPrefix())==0}).forEach(function(x){total+=x.pay;mins+=x.net});
+    S.urlaub.filter(function(x){return x.date.indexOf(monthPrefix())==0}).forEach(function(x){total+=upay(x.date);mins+=ctMin(x.date)});
+    S.krank.filter(function(x){return x.date.indexOf(monthPrefix())==0}).forEach(function(x){total+=kpay(x.date);mins+=ctMin(x.date)});
+    feiertageImMonat(monthPrefix()).forEach(function(x){total+=ftpay(x.date)});
+    if(o){
+      var od=new Date(o.ts),c=kommen(od),g=r15(minOf(now));
+      var live=calc(c,Math.max(c,g),dkey(od));if(dkey(od).indexOf(viewMonth)==0){total+=live.pay;mins+=live.net}
+      st.textContent='Gekommen: '+hm(c)+' Uhr (gestempelt '+hm(minOf(od))+')';
+      var end=new Date(od.getFullYear(),od.getMonth(),od.getDate()).getTime()+(c+540)*60000;
+      var diff=end-now.getTime(),a=Math.abs(diff),s=Math.floor(a/1000);
+      cd.textContent=(diff<0?'+':'')+pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60);
+      cd.className='v'+(diff<0?' over':'');
+    }else{st.textContent='Nicht eingestempelt';cd.textContent='–';cd.className='v'}
+  }else{
+    S.mdays.filter(function(x){return x.date.indexOf(monthPrefix())==0}).forEach(function(x){var i=miniInfo(x);total+=i.pay;mins+=i.net});
+    if(o){
+      var od2=new Date(o.ts),c2=kommen(od2),g2=Math.max(c2,r15(minOf(now))),dk=dkey(od2);
+      var li=miniTag(dk,{id:'live',date:dk,c:c2,g:g2}).live;
+      if(dk.indexOf(viewMonth)==0){total+=li.pay;mins+=li.net}
+      st.textContent='Minijob gekommen: '+hm(c2)+' Uhr (gestempelt '+hm(minOf(od2))+')'+(li.abzug?' · Pause '+li.abzug+' Min.':'');
+      // Countdown: bis Haupt- und Minijob zusammen 9 Stunden Anwesenheit erreichen
+      var hs=hauptAmTag(dk).span;
+      var end2=new Date(od2.getFullYear(),od2.getMonth(),od2.getDate()).getTime()+(c2+540-hs)*60000;
+      var diff2=end2-now.getTime(),a2=Math.abs(diff2),s2=Math.floor(a2/1000);
+      cd.textContent=(diff2<0?'+':'')+pad(Math.floor(s2/3600))+':'+pad(Math.floor(s2%3600/60))+':'+pad(s2%60);
+      cd.className='v'+(diff2<0?' over':'');
+    }else{st.textContent='Minijob: nicht eingestempelt';cd.textContent='–';cd.className='v'}
+  }
+
+  // Hinweis, wenn im anderen Job noch eingestempelt
+  var other=mini?S.open:S.mopen;
+  document.getElementById('other').textContent=autoMsg||(other?('Achtung: Im '+(mini?'Hauptjob':'Minijob')+' bist du noch eingestempelt.'):'');
+
+  document.getElementById('mlohn').textContent=+S.set.mw?'':+S.set.wage?'Leer: Es gilt der Stundenlohn vom Hauptjob ('+eur(+S.set.wage)+').':'Bitte trag deinen Stundenlohn ein, sonst rechnet die App mit 0 €.';
+  document.getElementById('erst').textContent=+S.set.wage?'':'Bitte trag zuerst deinen Stundenlohn ein und prüfe die anderen Werte.';
+  document.getElementById('in').disabled=!!o;
+  document.getElementById('out').disabled=!o;
+  document.getElementById('gross').textContent=eur(total);
+  document.getElementById('hrs').textContent=hm(mins);
+  document.getElementById('hl').textContent=mini?'Minijob-Stunden':'Stunden (Monat)';
+  document.getElementById('gl').textContent=mini?'Minijob brutto':'Brutto bisher (Monat)';
+  document.getElementById('mh').textContent=monthLabel(viewMonth)+' ('+eur(total)+')';
+  document.getElementById('mn').disabled=viewMonth>=realMonth();
+
+  var lst=curDays().filter(function(x){return x.date.indexOf(monthPrefix())==0});
+  if(!mini){lst=lst.concat(S.urlaub.filter(function(x){return x.date.indexOf(monthPrefix())==0}).map(function(x){return {id:x.id,date:x.date,c:-1,u:true}})).concat(S.krank.filter(function(x){return x.date.indexOf(monthPrefix())==0}).map(function(x){return {id:x.id,date:x.date,c:-1,k:true}})).concat(feiertageImMonat(monthPrefix()));lst.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.c-b.c})}
+  lst.slice().reverse().forEach(function(x){
+    if(x.f){var fd=x.date.split('-');html+='<div class="it"><div>'+fd[2]+'.'+fd[1]+'. · 🎉 '+x.f+'<span class="tag f">Feiertag</span><small>'+hm(ctMin(x.date))+' h bezahlt · '+eur(ftpay(x.date))+'</small></div></div>';return}
+    if(x.u){var ud=x.date.split('-');html+='<div class="it"><div>'+ud[2]+'.'+ud[1]+'. · 🌴 Urlaub<span class="tag u">Urlaub</span><small>'+hm(ctMin(x.date))+' h · '+eur(upay(x.date))+'</small></div><span><button class="x" data-uv="'+x.id+'" aria-label="Löschen">✕</button></span></div>';return}
+    if(x.k){var kd=x.date.split('-');html+='<div class="it"><div>'+kd[2]+'.'+kd[1]+'. · 🤒 Krank<span class="tag k">Krank</span><small>'+hm(ctMin(x.date))+' h · '+eur(kpay(x.date))+'</small></div><span><button class="x" data-kv="'+x.id+'" aria-label="Löschen">✕</button></span></div>';return}
+    var d=x.date.split('-'),net=x.net,pay=x.pay,extra='';
+    if(mini){var i=miniInfo(x);net=i.net;pay=i.pay;if(i.abzug)extra=' · Pause '+i.abzug+' Min.'}
+    html+='<div class="it"><div>'+d[2]+'.'+d[1]+'. · '+hm(x.c)+'–'+hm(x.g%1440)+'<small>Netto '+hm(net)+' h · '+eur(pay)+extra+'</small></div><span><button class="x" data-ed="'+x.id+'" aria-label="Bearbeiten">✎</button><button class="x" data-id="'+x.id+'" aria-label="Löschen">✕</button></span></div>';
+  });
+  html=html||'<span class="status">Noch keine Einträge</span>';
+  html=(mini?'M':'H')+html;
+  if(html!==lastHtml){document.getElementById('list').innerHTML=html.slice(1);lastHtml=html}
+}
+
+document.getElementById('mh-haupt').onclick=function(){S.mode='haupt';save();render()};
+document.getElementById('mh-mini').onclick=function(){S.mode='mini';save();render()};
+
+// Ausstempeln eines Jobs (mini=true: Minijob). Gibt die gerundete Gehen-Zeit zurück.
+function ausstempeln(mini,now){
+  var o=mini?S.mopen:S.open;
+  if(!o)return null;
+  var od=new Date(o.ts),c=kommen(od),g=Math.max(c,r15(minOf(now)));
+  if(dkey(now)!==dkey(od))g=1440;
+  if(mini){
+    S.mdays.push({id:now.getTime(),date:dkey(od),c:c,g:g});
+    S.mopen=null;save();render();
+  }else{
+    var r=calc(c,g,dkey(od));
+    S.days.push({id:now.getTime(),date:dkey(od),c:c,g:g,net:r.net,pay:r.pay});
+    S.open=null;save();render();
+  }
+  return g;
+}
+// Hinweis nach automatischem Ausstempeln (bleibt bis zum nächsten Stempeln stehen)
+var autoMsg='';
+document.getElementById('in').onclick=function(){
+  var mini=isMini(),now=new Date();
+  if(mini?S.mopen:S.open)return;
+  autoMsg='';
+  // Beide Jobs gleichzeitig geht nicht: der andere Job wird zur selben Zeit ausgestempelt
+  if(mini?S.open:S.mopen){
+    var g=ausstempeln(!mini,now);
+    autoMsg=(mini?'Hauptjob':'Minijob')+' wurde automatisch ausgestempelt (Gehen '+hm(g%1440)+' Uhr).';
+  }
+  if(mini)S.mopen={ts:now.getTime()};else S.open={ts:now.getTime()};
+  save();render();
+  if(autoMsg&&window.googleStempel)googleStempel();
+};
+document.getElementById('out').onclick=function(){autoMsg='';ausstempeln(isMini(),new Date());if(window.googleStempel)googleStempel()};
+document.getElementById('list').onclick=function(e){
+  var ed=e.target.closest?e.target.closest('[data-ed]'):null;
+  if(ed){openEd(ed.getAttribute('data-ed'));return}
+  var uv=e.target.closest?e.target.closest('[data-uv],[data-kv]'):null;
+  if(uv){
+    pendingU=uv.hasAttribute('data-kv')?'krank':'urlaub';
+    pendingId=uv.getAttribute(pendingU==='krank'?'data-kv':'data-uv');
+    var ux=S[pendingU].filter(function(d){return String(d.id)===pendingId})[0];
+    if(ux){var up=ux.date.split('-');document.getElementById('dtx').textContent=(pendingU==='krank'?'Krankheitstag ':'Urlaubstag ')+up[2]+'.'+up[1]+'. wirklich löschen?'}
+    document.getElementById('dlg').className='dlg on';return;
+  }
+  var b=e.target.closest?e.target.closest('[data-id]'):null;
+  if(!b)return;
+  pendingU='';
+  pendingId=b.getAttribute('data-id');
+  var x=curDays().filter(function(d){return String(d.id)===pendingId})[0];
+  if(x){var p=x.date.split('-');document.getElementById('dtx').textContent=(isMini()?'Minijob-':'')+'Eintrag vom '+p[2]+'.'+p[1]+'. ('+hm(x.c)+'–'+hm(x.g%1440)+') wirklich löschen?'}
+  document.getElementById('dlg').className='dlg on';
+};
+document.getElementById('no').onclick=function(){pendingId=null;pendingU='';document.getElementById('dlg').className='dlg'};
+document.getElementById('yes').onclick=function(){
+  var flt=function(d){return String(d.id)!==pendingId};
+  if(pendingU==='hist')delete S.hist[pendingId];
+  else if(pendingU)S[pendingU]=S[pendingU].filter(flt);else if(isMini())S.mdays=S.mdays.filter(flt);else S.days=S.days.filter(flt);
+  pendingId=null;pendingU='';document.getElementById('dlg').className='dlg';save();render();
+};
+var editId=null;
+function tm(v){var p=(v||'').split(':');return p.length==2?(+p[0])*60+(+p[1]):null}
+function openEd(id){
+  editId=id;
+  var x=id?curDays().filter(function(d){return String(d.id)===String(id)})[0]:null;
+  document.getElementById('etx').textContent=(isMini()?'Minijob: ':'')+(x?'Eintrag bearbeiten':'Eintrag hinzufügen');
+  document.getElementById('ed').value=x?x.date:(viewMonth===realMonth()?dkey(new Date()):viewMonth+'-01');
+  document.getElementById('ec').value=x?hm(x.c):'';
+  document.getElementById('eg').value=x?hm(x.g%1440):'';
+  document.getElementById('emsg').textContent='';
+  document.getElementById('edlg').className='dlg on';
+}
+document.getElementById('add').onclick=function(){openEd(null)};
+document.getElementById('eno').onclick=function(){document.getElementById('edlg').className='dlg'};
+document.getElementById('esv').onclick=function(){
+  var dt=document.getElementById('ed').value,c=tm(document.getElementById('ec').value),g=tm(document.getElementById('eg').value),m=document.getElementById('emsg');
+  if(!dt||c===null||g===null){m.textContent='Bitte Datum, Kommen und Gehen ausfüllen.';return}
+  c=rK(c);g=r15(g);if(g<c)g+=1440;
+  var srt=function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.c-b.c};
+  if(isMini()){
+    if(editId){S.mdays.forEach(function(d){if(String(d.id)===String(editId)){d.date=dt;d.c=c;d.g=g}})}
+    else{S.mdays.push({id:Date.now(),date:dt,c:c,g:g})}
+    S.mdays.sort(srt);
+  }else{
+    var r=calc(c,g,dt);
+    if(editId){S.days.forEach(function(d){if(String(d.id)===String(editId)){d.date=dt;d.c=c;d.g=g;d.net=r.net;d.pay=r.pay}})}
+    else{S.days.push({id:Date.now(),date:dt,c:c,g:g,net:r.net,pay:r.pay})}
+    S.days.sort(srt);
+  }
+  document.getElementById('edlg').className='dlg';save();render();
+};
+document.getElementById('mp').onclick=function(){viewMonth=shiftMonth(viewMonth,-1);render()};
+document.getElementById('mn').onclick=function(){if(viewMonth<realMonth()){viewMonth=shiftMonth(viewMonth,1);render()}};
+// Ein Dialog für Urlaub und Krank (Von/Bis)
+var frei='urlaub';
+function openFrei(art){
+  frei=art;
+  var t=dkey(new Date()),k=art==='krank';
+  document.getElementById('utx').textContent=k?'Krank':'Urlaub eintragen';
+  document.getElementById('uhint').textContent=k
+    ?'Jeder Werktag (Mo–Fr) wird mit den Vertragsstunden zum normalen Stundenlohn vergütet, ohne Zuschlag. Gesetzliche Feiertage in Baden-Württemberg und Tage, an denen schon etwas eingetragen ist, werden ausgelassen.'
+    :'Jeder Werktag (Mo–Fr) wird mit den Vertragsstunden zum Stundenlohn plus Urlaubszuschlag vergütet. Gesetzliche Feiertage in Baden-Württemberg und Krankheitstage werden automatisch ausgelassen.';
+  document.getElementById('uf').value=t;document.getElementById('ut').value=t;
+  document.getElementById('umsg').textContent='';
+  document.getElementById('udlg').className='dlg on';
+}
+document.getElementById('uadd').onclick=function(){openFrei('urlaub')};
+document.getElementById('kadd').onclick=function(){openFrei('krank')};
+document.getElementById('uno').onclick=function(){document.getElementById('udlg').className='dlg'};
+document.getElementById('usv').onclick=function(){
+  var a=document.getElementById('uf').value,b=document.getElementById('ut').value,m=document.getElementById('umsg');
+  if(!a||!b){m.textContent='Bitte Von- und Bis-Datum ausfüllen.';return}
+  if(b<a){m.textContent='Das Bis-Datum liegt vor dem Von-Datum.';return}
+  var pa=a.split('-'),pb=b.split('-'),d=new Date(+pa[0],+pa[1]-1,+pa[2]),e=new Date(+pb[0],+pb[1]-1,+pb[2]);
+  if((e-d)/864e5>400){m.textContent='Zeitraum zu lang (max. 400 Tage).';return}
+  var n=0,have={},ft=[],belegt=[],liste=S[frei];liste.forEach(function(x){have[x.date]=1});
+  // Kein Tag doppelt bezahlt: Krank nicht auf Urlaubs- oder Arbeitstage, Urlaub nicht auf Krankheitstage
+  var sperre={};
+  if(frei==='krank'){S.urlaub.forEach(function(x){sperre[x.date]='Urlaub'});S.days.forEach(function(x){sperre[x.date]='Arbeit'});if(S.open)sperre[dkey(new Date(S.open.ts))]='Arbeit'}
+  else S.krank.forEach(function(x){sperre[x.date]='Krank'});
+  for(;d<=e;d.setDate(d.getDate()+1)){
+    var w=d.getDay(),k=dkey(d);
+    if(w<1||w>5)continue;
+    if(feiertag(k)){ft.push(pad(d.getDate())+'.'+pad(d.getMonth()+1)+'. '+feiertag(k));continue}
+    if(sperre[k]){belegt.push(pad(d.getDate())+'.'+pad(d.getMonth()+1)+'. '+sperre[k]);continue}
+    if(!have[k]){liste.push({id:Date.now()+n,date:k});n++}
+  }
+  liste.sort(function(x,y){return x.date<y.date?-1:x.date>y.date?1:0});
+  if(!n){m.textContent='Keine neuen Werktage im Zeitraum'+(ft.length?' (Feiertag: '+ft.join(', ')+')':'')+(belegt.length?' (schon eingetragen: '+belegt.join(', ')+')':'')+'.';return}
+  document.getElementById('udlg').className='dlg';save();render();
+};
+var f={wage:'wage',ot:'ot',ct:'ct',uz:'uz',mw:'mw'},erstLohn=false;
+function felderZeigen(){Object.keys(f).forEach(function(k){document.getElementById(f[k]).value=S.set[k]||(k==='wage'||k==='mw'?'':0)})}
+felderZeigen();
+Object.keys(f).forEach(function(k){
+  var el=document.getElementById(f[k]);
+  // Erster Lohn überhaupt: gilt auch für schon gestempelte Tage
+  el.onfocus=function(){erstLohn=(k==='wage'||k==='mw')&&!+S.set[k]&&!Object.keys(S.hist).some(function(h){return +S.hist[h][k]})};
+  el.oninput=function(){
+    if(!erstLohn)lohnMerken();
+    S.set[k]=parseFloat(el.value.replace(',','.'))||0;
+    if(erstLohn){
+      Object.keys(S.hist).forEach(function(h){S.hist[h][k]=S.set[k]});
+      S.days.forEach(function(x){var q=calc(x.c,x.g,x.date);x.net=q.net;x.pay=q.pay});
+    }
+    lohnAufraeumen();save();render();
+  };
+});
+/* Änderungen gelten ab heute. Der Stand davor wird einmal pro Tag festgehalten (beim ersten Tastendruck),
+   aber nur, wenn es schon Einträge vor heute gibt: sonst ist es die Ersteinrichtung. */
+function werte(e){return {wage:+e.wage||0,ot:+e.ot||0,ct:+e.ct||0,uz:+e.uz||0,mw:+e.mw||0}}
+function canon(o){return JSON.stringify(o)}
+function lohnMerken(){
+  var h=dkey(new Date());
+  if(S.hist[h]||!S.days.concat(S.mdays,S.urlaub,S.krank).some(function(x){return x.date<h}))return;
+  S.hist[h]=werte(S.set);
+}
+function lohnAufraeumen(){var h=dkey(new Date());if(S.hist[h]&&canon(werte(S.hist[h]))===canon(werte(S.set)))delete S.hist[h]}
+document.getElementById('hist').onclick=function(e){
+  var b=e.target.closest?e.target.closest('[data-h]'):null;if(!b)return;
+  pendingU='hist';pendingId=b.getAttribute('data-h');
+  document.getElementById('dtx').textContent='Frühere Werte (bis '+tagVor(pendingId)+') wirklich löschen? Urlaub, Krank und Feiertage aus dieser Zeit werden dann mit den danach gültigen Werten berechnet. Gestempelte Tage bleiben, wie sie sind.';
+  document.getElementById('dlg').className='dlg on';
+};
+
+/* ---------- Sicherung als Datei ----------
+   Minijob_*.csv:  ID;Datum;Kommen;Gehen;Pausenabzug (Min.)
+   Hauptjob_*.csv: ID;Datum;Kommen;Gehen;Art (Arbeit/Urlaub/Krank)
+   Gleicher Aufbau wie in der privaten Fassung, passt also auch zu den Excel-Vorlagen im Repository. */
+function csvDatum(k){var d=k.split('-');return d[2]+'.'+d[1]+'.'+d[0]}
+function exportMini(){
+  if(!S.mdays.length){document.getElementById('xmsg').textContent='Keine Minijob-Einträge vorhanden.';return}
+  var zeilen=['ID;Datum;Kommen;Gehen;Pausenabzug'];
+  S.mdays.forEach(function(x){
+    var i=miniInfo(x);
+    zeilen.push(x.id+';'+csvDatum(x.date)+';'+hm(x.c)+';'+hm(x.g%1440)+';'+i.abzug);
+  });
+  csvSpeichern('Minijob',zeilen);
+}
+function exportHaupt(){
+  if(!S.days.length&&!S.urlaub.length&&!S.krank.length){document.getElementById('xmsg').textContent='Keine Hauptjob-Einträge vorhanden.';return}
+  var zeilen=['ID;Datum;Kommen;Gehen;Art'];
+  S.days.forEach(function(x){zeilen.push(x.id+';'+csvDatum(x.date)+';'+hm(x.c)+';'+hm(x.g%1440)+';Arbeit')});
+  S.urlaub.forEach(function(x){zeilen.push(x.id+';'+csvDatum(x.date)+';;;Urlaub')});
+  S.krank.forEach(function(x){zeilen.push(x.id+';'+csvDatum(x.date)+';;;Krank')});
+  csvSpeichern('Hauptjob',zeilen);
+}
+function csvSpeichern(art,zeilen){
+  var msg=document.getElementById('xmsg');
+  var n=new Date(),name=art+'_'+n.getFullYear()+pad(n.getMonth()+1)+pad(n.getDate())+'-'+pad(n.getHours())+pad(n.getMinutes())+pad(n.getSeconds())+'.csv';
+  var blob=new Blob(['\ufeff'+zeilen.join('\r\n')],{type:'text/csv'});
+  var abbr='Sichern abgebrochen.';
+  var file=null;try{file=new File([blob],name,{type:'text/csv'})}catch(e){}
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+    navigator.share({files:[file],title:name}).then(function(){msg.textContent='Gesichert: '+name}).catch(function(){msg.textContent=abbr});
+  }else{
+    var url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(url)},2000);
+    msg.textContent='Heruntergeladen: '+name;
+  }
+}
+document.getElementById('xp').onclick=function(){if(isMini())exportMini();else exportHaupt()};
+
+/* ---------- Sicherung einlesen ----------
+   Holt Einträge aus Hauptjob_*.csv / Minijob_*.csv zurück. Auch google.js nutzt csvEinlesen, um eine vorhandene Tabelle zu übernehmen.
+   Vorhandene Einträge werden nie überschrieben. Der Verdienst wird mit den aktuellen Einstellungen berechnet. */
+function csvEinlesen(text){
+  var z=String(text).replace(/^\ufeff/,'').split(/\r?\n/),kopf=(z[0]||'').split(';').map(function(q){return q.trim()});
+  var mini=kopf[4]==='Pausenabzug',erg={neu:0,da:0};
+  if(kopf[0]!=='ID'||kopf[1]!=='Datum'||!(mini||kopf[4]==='Art'))return null;
+  z.slice(1).forEach(function(zeile){
+    var t=zeile.split(';').map(function(q){return q.trim()}),d=/^(\d\d)\.(\d\d)\.(\d{4})$/.exec(t[1]||'');
+    if(!/^\d+$/.test(t[0])||!d)return;
+    var id=+t[0],date=d[3]+'-'+d[2]+'-'+d[1],art=(t[4]||'').toLowerCase();
+    var frei=mini?'':art==='urlaub'?'urlaub':art==='krank'?'krank':'';
+    if(frei){
+      if(S.urlaub.concat(S.krank).some(function(x){return x.date===date})){erg.da++;return}
+      S[frei].push({id:id,date:date});erg.neu++;return;
+    }
+    var hhmm=/^([01]\d|2[0-3]):[0-5]\d$/;
+    if(!hhmm.test(t[2])||!hhmm.test(t[3]))return;
+    var c=tm(t[2]),g=tm(t[3]);if(g<c)g+=1440;
+    var l=mini?S.mdays:S.days;
+    if(l.some(function(x){return x.id===id||(x.date===date&&x.c===c&&x.g===g)})){erg.da++;return}
+    var e={id:id,date:date,c:c,g:g};
+    if(!mini){var q=calc(c,g,date);e.net=q.net;e.pay=q.pay}
+    l.push(e);erg.neu++;
+  });
+  [S.days,S.mdays,S.urlaub,S.krank].forEach(function(l){l.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:(a.c||0)-(b.c||0)})});
+  return erg;
+}
+document.getElementById('im').onclick=function(){document.getElementById('imf').click()};
+document.getElementById('imf').onchange=function(){
+  var el=this,msg=document.getElementById('xmsg'),fs=[].slice.call(el.files);if(!fs.length)return;
+  Promise.all(fs.map(function(x){return x.text()})).then(function(texte){
+    var neu=0,da=0,falsch=0;
+    texte.forEach(function(t){var e=csvEinlesen(t);if(e){neu+=e.neu;da+=e.da}else falsch++});
+    save();render();
+    msg.textContent=neu+' Einträge übernommen'+(da?', '+da+' waren schon da':'')+(neu&&!Object.keys(S.hist).length?' (berechnet mit '+eur(+S.set.wage||0)+' Stundenlohn)':'')+(falsch?'. '+falsch+' Datei(en) sind keine Stempelzeit-Sicherung':'')+'.';
+  }).catch(function(){msg.textContent='Datei konnte nicht gelesen werden.'});
+  el.value='';
+};
+
+/* ---------- Als App installieren ---------- */
+window.addEventListener('beforeinstallprompt',function(e){
+  var knopf=document.getElementById('inst');
+  e.preventDefault();knopf.hidden=false;
+  knopf.onclick=function(){e.prompt();knopf.hidden=true};
+});
+
+render();setInterval(render,1000);
+</script>
+<script src="google.js"></script>
+</body>
+</html>

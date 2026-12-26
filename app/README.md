@@ -1,0 +1,36 @@
+# Stempelzeit zum Weitergeben
+
+Adresse: <https://malagand1980.github.io/Stempelzeit/app/>. Anleitung für Nutzer: [hilfe.html](hilfe.html).
+
+Eigenständige Fassung der App für andere. Unterschiede zur privaten Fassung (`../index.html`):
+
+- Eigener Speicher (`stempelzeit-app-v1`, `stempelzeit-app-google-v1`). Beide Fassungen liegen auf derselben Adresse, die Schlüssel der privaten Fassung (`marcel-…`) hier nie verwenden.
+- Kein Firebase und kein Excel-Knopf. Stattdessen überträgt `google.js` in eine Google-Tabelle im Konto der jeweiligen Person.
+- Stundenlohn nicht vorbelegt, eigener Stundenlohn für den Minijob (`set.mw`, leer = wie Hauptjob).
+
+Änderungen an Rundung, Pause oder Lohn in beiden `index.html` und in den Tabellenvorlagen nachziehen.
+
+## Google einmal einrichten (nur der Anbieter)
+
+Ohne Kennung ist die Google-Karte unsichtbar und die App läuft nur auf dem Gerät.
+
+1. <https://console.cloud.google.com/projectcreate>: neues Projekt „Stempelzeit App“ anlegen, nicht das Firebase-Projekt nehmen.
+2. [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) und [Google Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com) aktivieren.
+3. [Google Auth Platform](https://console.cloud.google.com/auth/overview): App-Name „Stempelzeit“, Zielgruppe **Extern**.
+4. [Datenzugriff](https://console.cloud.google.com/auth/scopes): nur `https://www.googleapis.com/auth/drive.file` hinzufügen.
+5. [Zielgruppe](https://console.cloud.google.com/auth/audience): **App veröffentlichen**. Im Testmodus könnten sich nur eingetragene Testnutzer anmelden.
+6. [Clients](https://console.cloud.google.com/auth/clients): Client erstellen, Typ **Webanwendung**, autorisierte JavaScript-Quelle `https://malagand1980.github.io`. Keine Weiterleitungs-URI.
+7. Die Client-ID (`….apps.googleusercontent.com`) in `google.js` bei `GOOGLE_CLIENT_ID` eintragen. Sie ist nicht geheim. Den Clientschlüssel braucht die App nicht, er gehört nicht ins Repository.
+
+`drive.file` gilt bei Google als nicht sensibel ([Quelle](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)).
+
+## Vorlagen
+
+```
+python excel/vorlagen/build_vorlage_hauptjob.py app/vorlagen/Hauptjob.xlsx --app
+python excel/vorlagen/build_vorlage_minijob.py app/vorlagen/Minijob.xlsx --app
+```
+
+## Test
+
+`node app/test/test-app.js` (braucht Playwright). Google ist dabei nachgebaut, die echte Anmeldung wird nicht geprüft.
