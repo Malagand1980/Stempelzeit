@@ -1,0 +1,113 @@
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path'),assert=require('assert');
+const R=path.join(__dirname,'../../');
+const srv=http.createServer((q,a)=>{let p=q.url.split(/[?#]/)[0];if(p.endsWith('/'))p+='index.html';p=p.replace('/Stempelzeit/','');
+ try{let b=fs.readFileSync(R+p);if(p==='app/google.js'&&!global.ohneId)b=Buffer.from(b.toString().replace("GOOGLE_CLIENT_ID=''","GOOGLE_CLIENT_ID='test.apps.googleusercontent.com'"));
+ a.writeHead(200,{'content-type':{html:'text/html',js:'text/javascript',json:'application/json',png:'image/png'}[p.split('.').pop()]||'application/octet-stream'});a.end(b)}catch(e){a.writeHead(404);a.end()}}).listen(8123);
+// ---- nachgebautes Google: nur die Aufrufe, die google.js benutzt
+const MN=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+let dateien={},n=0,log=[],kaputt=null,popups=0;
+const col=c=>c.charCodeAt(0)-64;
+function neueDatei(job){const id='f'+(++n),s=[];s.push({sheetId:1,title:'Info',cells:{}},{sheetId:2,title:'Übersicht',cells:{},rows:job==='Hauptjob'?40:41});
+ for(const j of[2026,2027])MN.forEach((m,i)=>s.push({sheetId:100+(j-2026)*12+i,title:m+' '+j,cells:{}}));
+ const u=s[1].cells,f=job==='Hauptjob'?17:26;for(let i=0;i<24;i++)u['B'+(f+i)]=s[2+i].title;
+ if(job==='Hauptjob')Object.assign(s[2].cells,{D4:.25,E4:7.5,F4:.3});
+ s.push({sheetId:999,title:'Feiertage',cells:{}});dateien[id]={job,s,trashed:false};return id}
+const sh=(d,t)=>{const x=d.s.find(q=>q.title===t);if(!x)throw Error('Blatt '+t);return x};
+function rng(d,r){const m=/^'(.+)'!([A-Z])(\d+)(?::([A-Z])(\d*))?$/.exec(r);if(!m)throw Error('Bereich '+r);const s=sh(d,m[1]);return{s,c1:col(m[2]),r1:+m[3],c2:col(m[4]||m[2]),r2:m[4]?(m[5]?+m[5]:200):+m[3]}}
+const A=(c,r)=>String.fromCharCode(64+c)+r;
+function wert(d,s,k){let v=s.cells[k];const m=/^='(.+)'!([A-Z]\d+)$/.exec(v||'');if(m)return wert(d,sh(d,m[1]),m[2]);if(v===undefined&&/^[CDEF]4$/.test(k)){const i=d.s.indexOf(s);return i>2&&d.s[i-1].title.match(/\d{4}$/)?wert(d,d.s[i-1],k):undefined}return v}
+function google(m,url,body,ct){const u=new URL(url),p=u.pathname;log.push(m+' '+p);
+ if(p==='/drive/v3/about')return{user:{emailAddress:'test@example.com'}};
+ if(p==='/drive/v3/files'){const j=/value='(\w+)'/.exec(u.searchParams.get('q'))[1];return{files:Object.keys(dateien).filter(i=>dateien[i].job===j&&!dateien[i].trashed).map(id=>({id}))}}
+ if(p==='/upload/drive/v3/files'){const t=body.toString('latin1');const j=/"stempelzeit":"(\w+)"/.exec(t)[1];const i=t.indexOf('PK\x03\x04');assert(i>0);assert(body.length>1e5);assert(/^multipart\/related; boundary=/.test(ct));
+   const x=fs.readFileSync(R+'app/vorlagen/'+j+'.xlsx');assert(body.indexOf(x)>0,'xlsx unverändert');return{id:neueDatei(j)}}
+ let q=/^\/drive\/v3\/files\/(\w+)$/.exec(p);if(q)return dateien[q[1]]?{id:q[1],trashed:dateien[q[1]].trashed}:null;
+ q=/^\/v4\/spreadsheets\/(\w+)(.*)$/.exec(p);const d=dateien[q[1]];if(!d)return null;const w=body&&body.length?JSON.parse(body):null;
+ if(q[2]==='')return{sheets:d.s.map((s,index)=>({properties:{sheetId:s.sheetId,title:s.title,index,gridProperties:{rowCount:s.rows||1000}}}))};
+ if(q[2]==='/values:batchGet')return{valueRanges:u.searchParams.getAll('ranges').map(r=>{const g=rng(d,r),v=[];for(let i=g.r1;i<=g.r2;i++){const z=[];for(let c=g.c1;c<=g.c2;c++){const x=wert(d,g.s,A(c,i));z.push(x===undefined?'':x)}while(z.length&&z[z.length-1]==='')z.pop();v.push(z)}while(v.length&&!v[v.length-1].length)v.pop();return v.length?{values:v}:{}})};
+ if(q[2]==='/values:batchClear'){w.ranges.forEach(r=>{const g=rng(d,r);for(let i=g.r1;i<=g.r2;i++)for(let c=g.c1;c<=g.c2;c++)delete g.s.cells[A(c,i)]});return{}}
+ if(q[2]==='/values:batchUpdate'){w.data.forEach(x=>{const g=rng(d,x.range);x.values.forEach((z,i)=>z.forEach((v,j)=>{const k=A(g.c1+j,g.r1+i);assert(g.c1+j<=g.c2&&g.r1+i<=g.r2,'außerhalb '+x.range);if(w.valueInputOption==='RAW')assert(!String(v).startsWith('='));assert(!/[;,]/.test(String(v))||w.valueInputOption==='RAW');if(v==='')delete g.s.cells[k];else g.s.cells[k]=v}))});return{}}
+ if(q[2]===':batchUpdate'){w.requests.forEach(r=>{if(r.duplicateSheet){const y=r.duplicateSheet,o=d.s.find(s=>s.sheetId===y.sourceSheetId);d.s.splice(y.insertSheetIndex,0,{sheetId:y.newSheetId,title:y.newSheetName,cells:{...o.cells}})}
+   else if(r.copyPaste){const y=r.copyPaste;assert(y.destination.endRowIndex<=(sh(d,'Übersicht').rows))}
+   else if(r.appendDimension)sh(d,'Übersicht').rows+=r.appendDimension.length;else assert(r.updateSpreadsheetProperties)});return{}}
+ throw Error('unbekannt '+url)}
+const GIS=`window.google={accounts:{oauth2:{hasGrantedAllScopes:()=>!window.keinRecht,revoke:()=>{},initTokenClient:c=>({requestAccessToken:()=>{window.popup();setTimeout(()=>window.abbruch?c.error_callback({type:'popup_closed'}):c.callback({access_token:'T',expires_in:3600}),20)}})}}}`;
+async function geraet(b,opt={}){const c=await b.newContext({viewport:{width:412,height:915},deviceScaleFactor:opt.dsf||1,timezoneId:'Europe/Berlin',locale:'de-DE'});
+ await c.clock.install({time:new Date('2026-12-26T20:45:00+01:00')});   // fester Tag, die Prüfungen hängen am Dezember 2026
+ const p=await c.newPage();p.setDefaultTimeout(8000);p.fehler=[];p.on('pageerror',e=>p.fehler.push(e.message));await p.exposeFunction('popup',()=>{popups++});
+ await c.route(u=>!u.href.startsWith('http://localhost'),async r=>{const q=r.request(),u=q.url();
+  if(u.includes('gsi/client'))return r.fulfill({contentType:'text/javascript',body:GIS});
+  if(!u.includes('googleapis.com')||u.includes('fonts'))return r.abort();
+  if(kaputt){const k=kaputt;if(k.wann(q))return r.fulfill({status:k.status,headers:{'access-control-allow-origin':'*'},body:'{"error":{"message":"kaputt"}}'})}
+  if(q.method()==='OPTIONS')return r.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}});
+  let e;try{e=google(q.method(),u,q.postDataBuffer(),q.headers()['content-type'])}catch(x){console.log('MOCK',x);e=null;p.fehler.push('mock '+x.message)}
+  r.fulfill({status:e?200:404,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:JSON.stringify(e||{})})});
+ await p.goto('http://localhost:8123/Stempelzeit/app/');return p}
+const ruhe=p=>p.waitForFunction(()=>!/Verbunden, einen|Wird in/.test(document.getElementById('sync').textContent));
+const zl=(job,blatt)=>{const d=Object.values(dateien).find(x=>x.job===job&&!x.trashed),s=sh(d,blatt),i=job==='Hauptjob'?'L':'J',r=[];for(let k=8;k<=47;k++)if(s.cells['B'+k]||s.cells[i+k])r.push([k,...'BCDE'.split('').map(c=>s.cells[c+k]),s.cells[i+k]]);return r};
+const kopf=(job,blatt)=>{const d=Object.values(dateien).find(x=>x.job===job&&!x.trashed);return 'CDEF'.split('').map(c=>sh(d,blatt).cells[c+'4'])};
+async function verb(p){await p.click('#gan');await p.click('#gja');await p.waitForFunction(()=>/✓|Mit Google verb|noch nicht|Häkchen|Kein Platz/.test(document.getElementById('gtext').textContent+document.getElementById('sync').textContent)&&!/freiwillig/.test(document.getElementById('gtext').textContent)||/Häkchen|abgebrochen/.test(document.getElementById('gtext').textContent));await ruhe(p)}
+async function eintrag(p,d,a,b){await p.click('#add');await p.fill('#ed',d);await p.fill('#ec',a);await p.fill('#eg',b);await p.click('#esv')}
+const sync=async(p,t)=>{await p.waitForTimeout(1700);await ruhe(p);const s=await p.textContent('#sync');if(t!==undefined)assert.match(s,t);return s};
+(async()=>{const b=await chromium.launch();
+ // 0 ohne Kennung: reine Handy-Fassung, private Daten unberührt
+ global.ohneId=1;let p=await geraet(b);
+ assert(await p.isHidden('#gkarte'));await p.evaluate(()=>localStorage.setItem('marcel-stempelzeit-v1','PRIVAT'));
+ await eintrag(p,'2026-12-01','05:15','17:00');assert.equal(await p.evaluate(()=>S.days[0].pay),0);
+ await p.click('#wage');await p.keyboard.type('25');
+ assert.equal(await p.evaluate(()=>S.days[0].pay.toFixed(3)),'296.875');assert.deepEqual(await p.evaluate(()=>S.hist),{});
+ // zweite Änderung gilt ab heute
+ await p.click('#ot');await p.click('#wage');await p.keyboard.press('Control+A');await p.keyboard.type('30');
+ assert.equal(await p.evaluate(()=>Object.values(S.hist)[0].wage),25);assert.equal(await p.evaluate(()=>S.days[0].pay.toFixed(3)),'296.875');
+ assert.equal(await p.evaluate(()=>localStorage.getItem('marcel-stempelzeit-v1')),'PRIVAT');assert.deepEqual(p.fehler,[]);
+ global.ohneId=0;console.log('ok 0');
+ // 1 verbinden + anlegen
+ p=await geraet(b);await p.click('#wage');await p.keyboard.type('20');
+ await eintrag(p,'2026-12-01','05:15','17:00');await eintrag(p,'2026-12-02','22:00','06:00');
+ await verb(p);assert.match(await p.textContent('#sync'),/✓/);
+ let z=zl('Hauptjob','Dezember 2026');assert.equal(z.length,2);assert.equal(z[0][1],46357);assert(Math.abs(z[0][2]-5.25/24)<1e-9);assert.equal(typeof z[0][5],'string');
+ assert.deepEqual(kopf('Hauptjob','Januar 2026'),[20,.25,7.5,.3]);assert(!Object.values(dateien).some(d=>d.job==='Minijob'));
+ console.log('ok 1',Object.keys(dateien).length);
+ // 2 still nachtragen, ändern, löschen, Monat wechseln
+ const pop=popups;await eintrag(p,'2026-12-03','06:00','14:00');await sync(p,/✓/);assert.equal(popups,pop);assert.equal(zl('Hauptjob','Dezember 2026').length,3);
+ await p.click('[data-ed] >> nth=2');await p.fill('#ed','2026-11-30');await p.click('#esv');await sync(p,/✓/);
+ assert.equal(zl('Hauptjob','November 2026').length,1);assert.deepEqual(zl('Hauptjob','Dezember 2026').map(x=>x[0]),[9,10]);
+ await p.click('[data-id] >> nth=0');await p.click('#yes');await sync(p,/✓/);assert.deepEqual(zl('Hauptjob','Dezember 2026').map(x=>x[0]),[9]);
+ console.log('ok 2');
+ // 3 Zeile ohne ID von Hand bleibt stehen
+ const d=Object.values(dateien)[0];Object.assign(sh(d,'Dezember 2026').cells,{B8:46360,C8:.3,D8:.6,K8:'von Hand'});
+ // 4 Urlaub über das Ende der Vorlage hinaus: neue Monate + Übersicht
+ await p.click('#uadd');await p.fill('#uf','2028-01-31');await p.fill('#ut','2028-02-02');await p.click('#usv');await sync(p,/✓/);
+ assert.equal(zl('Hauptjob','Februar 2028').length,2);assert.equal(sh(d,'Februar 2028').cells.C4,"='Januar 2028'!C4");
+ const u=sh(d,'Übersicht').cells;assert.equal(u.B41,'Januar 2028');assert.equal(u.B42,'Februar 2028');assert.equal(u.I42,"='Februar 2028'!J4");
+ assert.equal(sh(d,'Dezember 2026').cells.K8,'von Hand');assert.equal(zl('Hauptjob','Dezember 2026').length,2);console.log('ok 4');
+ // 5 Lohnänderung
+ await p.click('#ot');await p.click('#wage');await p.keyboard.press('Control+A');await p.keyboard.type('22');await sync(p,/✓/);
+ const heute=await p.evaluate(()=>monthLabel(realMonth()));assert.equal(kopf('Hauptjob',heute)[0],22);assert.equal(kopf('Hauptjob','Januar 2026')[0],20);console.log('ok 5',heute);
+ // 6 Minijob mit eigenem Lohn, Kommen/Gehen
+ await p.click('#mh-mini');await p.click('#mw');await p.keyboard.type('14');await p.click('#in');await p.click('#out');await sync(p,/✓/);
+ await eintrag(p,'2026-12-03','15:00','19:00');await eintrag(p,'2026-12-02','08:00','16:00');await sync(p,/✓/);
+ assert.equal(kopf('Minijob','Januar 2026')[0],14);z=zl('Minijob','Dezember 2026');assert.equal(z.filter(x=>x[4]>0).length>0,true);console.log('ok 6',JSON.stringify(z));
+ // 7 Neu laden: Zugang weg, Änderung wartet, Knopf überträgt
+ await p.reload();await p.waitForTimeout(200);assert.match(await p.textContent('#sync'),/✓/);await eintrag(p,'2026-12-04','15:00','19:00');assert.match(await sync(p),/1 Änderung ist noch nicht/);
+ await p.click('#gjetzt');await p.waitForTimeout(300);await sync(p,/✓/);
+ // 8 Fehler mitten beim Schreiben: nichts doppelt
+ kaputt={status:500,wann:q=>q.url().includes('values:batchUpdate')};await eintrag(p,'2026-12-07','15:00','19:00');assert.match(await sync(p),/500.*1 Änderung/);kaputt=null;
+ await p.click('#gjetzt');await sync(p,/✓/);assert.equal(zl('Minijob','Dezember 2026').filter(x=>x[1]===46363).length,1);console.log('ok 8');
+ // 9 abgelaufener Zugang
+ kaputt={status:401,wann:()=>true};await eintrag(p,'2026-12-08','15:00','19:00');assert.match(await sync(p),/Jetzt übertragen/);kaputt=null;await p.click('#gjetzt');await sync(p,/✓/);
+ // 10 Neues Handy
+ const q2=await geraet(b);await verb(q2);await q2.waitForTimeout(300);await ruhe(q2);
+ const st=x=>x.evaluate(()=>JSON.stringify([S.days.map(x=>[x.id,x.date,x.c,x.g]),S.mdays.map(x=>[x.id,x.date,x.c,x.g]),S.urlaub.map(x=>[x.id,x.date]),S.krank]));
+ assert.equal(await st(q2),await st(p));assert.equal(Object.keys(dateien).length,2);
+ console.log('Einst.',await q2.evaluate(()=>JSON.stringify([S.set,S.hist])),'alt',await p.evaluate(()=>JSON.stringify([S.set,S.hist])));console.log(await q2.textContent('#gtext'));
+ const vor=log.filter(x=>/values:batchUpdate/.test(x)).length;await q2.click('#gjetzt');await sync(q2,/✓/);console.log('ok 10, Schreibzugriffe ohne Änderung:',log.filter(x=>/values:batchUpdate/.test(x)).length-vor);
+ // 11 Tabelle im Papierkorb -> neue mit allem
+ Object.values(dateien).forEach(x=>x.trashed=true);await p.click('#gjetzt');await sync(p,/✓/);assert.equal(Object.keys(dateien).length,4);assert(zl('Hauptjob','Februar 2028').length===2);console.log('ok 11');
+ // 12 Abbruch, fehlendes Häkchen, trennen
+ const q3=await geraet(b);await q3.evaluate(()=>{window.abbruch=1});await verb(q3);assert.match(await q3.textContent('#gtext'),/abgebrochen/);await q3.evaluate(()=>{window.abbruch=0;window.keinRecht=1});await q3.click('#gan');await q3.click('#gja');await q3.waitForFunction(()=>/Häkchen/.test(document.getElementById('gtext').textContent));assert.match(await q3.textContent('#gtext'),/Häkchen/);
+ await p.click('#gaus');await p.click('#gja');assert(await p.isVisible('#gan'));assert.equal(await p.evaluate(()=>S.days.length>0),true);
+ // offline Gehen
+ console.log('Seitenfehler',p.fehler,q2.fehler,q3.fehler);
+ const f=await geraet(b,{dsf:2});await f.click('#wage');await f.keyboard.type('18');await f.screenshot({path:require('os').tmpdir()+'/stempelzeit-a.png',fullPage:true});await q2.screenshot({path:require('os').tmpdir()+'/stempelzeit-b.png',fullPage:true});await f.click('#gan');await f.screenshot({path:require('os').tmpdir()+'/stempelzeit-c.png'});
+ await b.close();srv.close();console.log('FERTIG')})().catch(e=>{console.error('FEHLER',e);process.exit(1)});

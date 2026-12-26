@@ -14,6 +14,7 @@ from openpyxl.comments import Comment
 ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
 OUT = ARGS[0]
 GOOGLE = '--google' in sys.argv   # Variante für Google Sheets (Import per Apps Script statt VBA-Makro)
+APP = '--app' in sys.argv   # Variante für app/ (die App legt die Google-Tabelle selbst an und füllt sie)
 FIRMA = None   # trägt jeder selbst auf dem Blatt „Info“ ein
 LOGO = None
 from openpyxl.drawing.image import Image as XLImage
@@ -284,6 +285,20 @@ if GOOGLE:
      ('• Fehlt ein Monatsblatt, legt das Skript es automatisch an (Kopie des letzten Monats) und ergänzt die Übersicht.', None),
      ('• Einmalig einrichten: Erweiterungen → Apps Script → den Inhalt von Stempelzeit.gs einfügen und speichern. Anleitung: google-sheets/ANLEITUNG-GOOGLE-SHEETS.md im Stempelzeit-Projekt.', None),
     ]
+if APP:
+    k = [t for t, _ in lines].index('Import aus der Stempelzeit-App')
+    ende = next((j for j in range(k+1, len(lines)) if lines[j][0] == ''), len(lines))
+    lines[k:ende] = [
+     ('Übertragung aus der Stempelzeit-App', font(13, True, NAVY)),
+     ('• Die App trägt deine Zeiten selbst ein. Ändere und lösche sie am besten in der App, dann passt beides zusammen.', None),
+     ('• Jeder Eintrag aus der App hat eine App-ID (versteckte Spalte). Dadurch kommt nichts doppelt.', None),
+     ('• Fehlt ein Monatsblatt, legt die App es an (Kopie des letzten Monats) und ergänzt die Übersicht.', None),
+     ('• Bitte die Monatsblätter nicht umbenennen und keine Spalten oder Zeilen einfügen, sonst findet die App ihre Felder nicht mehr.', None),
+    ]
+    k = next(j for j, (t, _) in enumerate(lines) if t.startswith('• Zuerst im Blatt'))
+    lines[k] = ('• Name und Firma kannst du unten auf diesem Blatt eintragen. Die gelben Felder im Blatt „Januar 2026“ (Stundenlohn, Zuschläge, Vertrag) füllt die App mit deinen Einstellungen.', None)
+    k = next(j for j, (t, _) in enumerate(lines) if t.startswith('• Grüne Werte oben'))
+    lines[k] = ('• Grüne Werte oben kommen vom Vormonat. Lohn und Zuschläge änderst du in der App, sie trägt den neuen Wert im laufenden Monat ein.', None)
 for i,(t,f) in enumerate(lines, start=1):
     c = info.cell(i, 2, t); c.font = f or font(11); c.alignment = Alignment(wrap_text=True, vertical='top')
 i += 2
