@@ -9,6 +9,7 @@ Eigenständige Fassung der App für andere. Unterschiede zur privaten Fassung (`
 - Stundenlohn nicht vorbelegt, eigener Stundenlohn für den Minijob (`set.mw`, leer = wie Hauptjob).
 - Einstellbar: Bundesland (`set.land`, Tabelle `LAND`), Rundung (`set.rd`: `v` Viertelstundentakt, `m` minutengenau), Pausen (`set.p6`, `set.p9`). Die Feiertage werden ohne Abruf aus dem Internet berechnet. Ändert ein Land seine Feiertage, `LAND` und `feiertage()` anpassen.
 - In der Tabelle „Hauptjob“ steht die Pause aus der App in der versteckten Spalte N. Nur Zeilen ohne diesen Wert rundet die Tabelle selbst.
+- Zellen leert die App über `values:batchClear`, nie mit `''`. Google Sheets speichert sonst einen leeren Text, und Formeln melden #VALUE!.
 
 Änderungen an Rundung, Pause oder Lohn in beiden `index.html` und in den Tabellenvorlagen nachziehen.
 
