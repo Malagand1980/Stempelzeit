@@ -325,6 +325,13 @@ info.cell(i, 2, 'Firmenname (erscheint oben auf jedem Monatsblatt):').font = fon
 fc = info.cell(i+1, 2, FIRMA); fc.font = font(12, col=BLUE); fc.fill = PatternFill('solid', fgColor='FFFF99')
 wb.defined_names['Firma'] = DefinedName('Firma', attr_text=f'Info!$B${i+1}')
 info.row_dimensions[1].height = 30
+if APP:   # Überschriften so umbrechen, dass sie auch in Google Sheets in die Zellen passen
+    for y, m in MONTHS:
+        ws = wb[f'{MN[m-1]} {y}']
+        ws['D3'] = 'Überstd.-\nZuschlag'; ws['H3'] = 'Feiertags-\nvergütung'; ws['F5'] = 'Arbeitstage\n(ohne Feiert.)'
+        ws.column_dimensions['F'].width = 15; ws.column_dimensions['G'].width = 13
+        ws.row_dimensions[3].height = 30; ws.row_dimensions[5].height = 32
+    ueb['F3'] = ueb['F16'] = 'Mehr-/Fehl-\nstunden'
 
 # Vorlage öffnet auf dem Info-Blatt
 wb.active = 0

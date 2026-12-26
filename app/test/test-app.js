@@ -26,7 +26,7 @@ function google(m,url,body,ct){const u=new URL(url),p=u.pathname;log.push(m+' '+
  if(q[2]==='')return{sheets:d.s.map((s,index)=>({properties:{sheetId:s.sheetId,title:s.title,index,gridProperties:{rowCount:s.rows||1000}}}))};
  if(q[2]==='/values:batchGet')return{valueRanges:u.searchParams.getAll('ranges').map(r=>{const g=rng(d,r),v=[];for(let i=g.r1;i<=g.r2;i++){const z=[];for(let c=g.c1;c<=g.c2;c++){const x=wert(d,g.s,A(c,i));z.push(x===undefined?'':x)}while(z.length&&z[z.length-1]==='')z.pop();v.push(z)}while(v.length&&!v[v.length-1].length)v.pop();return v.length?{values:v}:{}})};
  if(q[2]==='/values:batchClear'){w.ranges.forEach(r=>{const g=rng(d,r);for(let i=g.r1;i<=g.r2;i++)for(let c=g.c1;c<=g.c2;c++)delete g.s.cells[A(c,i)]});return{}}
- if(q[2]==='/values:batchUpdate'){w.data.forEach(x=>{const g=rng(d,x.range);x.values.forEach((z,i)=>z.forEach((v,j)=>{const k=A(g.c1+j,g.r1+i);assert(g.c1+j<=g.c2&&g.r1+i<=g.r2,'außerhalb '+x.range);if(w.valueInputOption==='RAW')assert(!String(v).startsWith('='));assert(!/[;,]/.test(String(v))||w.valueInputOption==='RAW');if(v==='')delete g.s.cells[k];else g.s.cells[k]=v}))});return{}}
+ if(q[2]==='/values:batchUpdate'){w.data.forEach(x=>{const g=rng(d,x.range);x.values.forEach((z,i)=>z.forEach((v,j)=>{const k=A(g.c1+j,g.r1+i);assert(g.c1+j<=g.c2&&g.r1+i<=g.r2,'außerhalb '+x.range);if(w.valueInputOption==='RAW')assert(!String(v).startsWith('='));assert(!/[;,]/.test(String(v))||w.valueInputOption==='RAW');assert(v!=='','leerer Text in '+k);if(v!==null)g.s.cells[k]=v}))});return{}}
  if(q[2]===':batchUpdate'){w.requests.forEach(r=>{if(r.duplicateSheet){const y=r.duplicateSheet,o=d.s.find(s=>s.sheetId===y.sourceSheetId);d.s.splice(y.insertSheetIndex,0,{sheetId:y.newSheetId,title:y.newSheetName,cells:{...o.cells}})}
    else if(r.copyPaste){const y=r.copyPaste;assert(y.destination.endRowIndex<=(sh(d,'Übersicht').rows))}
    else if(r.appendDimension)sh(d,'Übersicht').rows+=r.appendDimension.length;else assert(r.updateSpreadsheetProperties)});return{}}
@@ -80,6 +80,9 @@ const sync=async(p,t)=>{await p.waitForTimeout(1700);await ruhe(p);const s=await
  const ft=()=>{const c=sh(Object.values(dateien)[0],'Feiertage').cells;return Object.keys(c).filter(k=>/^B\d/.test(k)&&k!=='B1').map(k=>c[k])};
  assert(ft().includes('Mariä Himmelfahrt')&&ft().length===130,ft().length);
  await p.selectOption('#land','SN');await sync(p,/✓/);assert(ft().includes('Buß- und Bettag')&&!ft().includes('Mariä Himmelfahrt'));assert.equal(ft().length,110);
+ // Tabelle aus der ersten Fassung (leere Texte unter den Feiertagen) wird beim nächsten Übertragen repariert
+ sh(Object.values(dateien)[0],'Feiertage').cells.A150='';await p.evaluate(()=>{const g=JSON.parse(localStorage.getItem('stempelzeit-app-google-v1'));g.jobs.Hauptjob.land='SN';localStorage.setItem('stempelzeit-app-google-v1',JSON.stringify(g))});
+ await p.reload();await p.waitForFunction(()=>window.google);await p.click('#gjetzt');await sync(p,/✓/);assert(!('A150' in sh(Object.values(dateien)[0],'Feiertage').cells));assert.equal(ft().length,110);await p.click('#regeln summary');
  await p.selectOption('#rd','m');await p.fill('#p6','20');await p.fill('#p9','0');
  await eintrag(p,'2026-12-26','07:03','15:08');await sync(p,/✓/);
  assert.equal(await p.evaluate(()=>S.days.find(x=>x.date==='2026-12-26').net),485-20);assert.equal(await p.evaluate(()=>S.days.find(x=>x.date==='2026-12-02').net),nacht);

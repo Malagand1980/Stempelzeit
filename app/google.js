@@ -79,10 +79,25 @@ function lesen(datei,bereiche){
   return api('GET',SHEETS+datei+'/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER&'+
     bereiche.map(function(b){return 'ranges='+encodeURIComponent(b)}).join('&')).then(function(r){return r.valueRanges.map(function(v){return v.values||[]})});
 }
+// Leere Werte nicht schreiben, sondern die Zellen löschen: Mit RAW wird aus '' ein leerer Text, und an dem scheitern
+// Formeln wie NETWORKDAYS mit #VALUE!. Erst löschen, dann schreiben, denn eine frei gewordene Zeile kann gleich neu belegt sein.
 function schreiben(datei,liste,formeln){
-  if(!liste.length)return Promise.resolve();
-  return api('POST',SHEETS+datei+'/values:batchUpdate',{valueInputOption:formeln?'USER_ENTERED':'RAW',
-    data:liste.map(function(x){return {range:x[0],values:x[1]}})});
+  var weg=[],data=[];
+  liste.forEach(function(x){
+    var t=/^(.*!)([A-Z])(\d+)/.exec(x[0]),spalte=t[2].charCodeAt(0),zeile=+t[3],voll=false;
+    x[1].forEach(function(z,i){z.forEach(function(w,j){
+      if(w!==''){voll=true;return}
+      if(j&&z[j-1]==='')return;
+      var e=j;while(z[e+1]==='')e++;
+      weg.push({b:t[1],c:String.fromCharCode(spalte+j),d:String.fromCharCode(spalte+e),von:zeile+i,bis:zeile+i});
+    })});
+    if(voll)data.push({range:x[0],values:x[1].map(function(z){return z.map(function(w){return w===''?null:w})})});
+  });
+  // Untereinander liegende Bereiche zusammenfassen
+  weg=weg.reduce(function(r,x){var v=r[r.length-1];if(v&&v.b===x.b&&v.c===x.c&&v.d===x.d&&v.bis===x.von-1)v.bis=x.bis;else r.push(x);return r},[]);
+  return (weg.length?api('POST',SHEETS+datei+'/values:batchClear',{ranges:weg.map(function(x){return x.b+x.c+x.von+':'+x.d+x.bis})}):Promise.resolve()).then(function(){
+    return data.length?api('POST',SHEETS+datei+'/values:batchUpdate',{valueInputOption:formeln?'USER_ENTERED':'RAW',data:data}):null;
+  });
 }
 function umbauen(datei,anfragen){return api('POST',SHEETS+datei+':batchUpdate',{requests:anfragen})}
 function suchen(job){
@@ -239,6 +254,8 @@ function vorgaben(job,erster){
 }
 
 // Feiertage des gewählten Bundeslands für zehn Jahre in das Blatt „Feiertage“ (Bereich A2:A200)
+// FT_STAND hochzählen, wenn schon angelegte Tabellen das Blatt neu bekommen sollen
+var FT_STAND='/2';
 function feiertageZellen(){
   var z=[],y,t;
   for(y=2026;y<2036;y++){t=feiertage(y);Object.keys(t).sort().forEach(function(d){z.push([seriell(d),t[d]])})}
@@ -275,7 +292,7 @@ function jobUebertragen(job,alles){
         });
       }).then(function(data){
         neu.forEach(function(m){if(b.monate[m])data.push([blatt(monatName(m),'C4'+(job==='Hauptjob'?':F4':'')),[vg[m]]])});
-        if(job==='Hauptjob'&&b.feiertage&&J.land!==S.set.land){land=S.set.land;data=data.concat(feiertageZellen())}
+        if(job==='Hauptjob'&&b.feiertage&&J.land!==S.set.land+FT_STAND){land=S.set.land+FT_STAND;data=data.concat(feiertageZellen())}
         return schreiben(datei,data);
       }).then(function(){
         var q=regelnText(),t=JSON.stringify(q);
