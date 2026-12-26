@@ -2,7 +2,9 @@ const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),pat
 const R=path.join(__dirname,'../../');
 const srv=http.createServer((q,a)=>{let p=q.url.split(/[?#]/)[0];if(p.endsWith('/'))p+='index.html';p=p.replace('/Stempelzeit/','');
  try{let b=fs.readFileSync(R+p);if(p==='app/google.js')b=Buffer.from(b.toString().replace(/GOOGLE_CLIENT_ID='[^']*'/,"GOOGLE_CLIENT_ID='"+(global.ohneId?'':'test.apps.googleusercontent.com')+"'"));
- a.writeHead(200,{'content-type':{html:'text/html',js:'text/javascript',json:'application/json',png:'image/png'}[p.split('.').pop()]||'application/octet-stream'});a.end(b)}catch(e){a.writeHead(404);a.end()}}).listen(8123);
+ if(p==='app/index.html'&&q.headers['sec-fetch-mode']==='navigate')global.geladen++;
+ if(p==='app/index.html'&&global.altFassung){global.altFassung--;b=Buffer.from(b.toString().replace('<title>','<title>ALT '))}
+ a.writeHead(200,{'cache-control':'max-age=600','last-modified':new Date(b.includes('<title>ALT ')?1.79e12:1.791e12).toUTCString(),'content-type':{html:'text/html',js:'text/javascript',json:'application/json',png:'image/png'}[p.split('.').pop()]||'application/octet-stream'});a.end(b)}catch(e){a.writeHead(404);a.end()}}).listen(8123);
 // ---- nachgebautes Google: nur die Aufrufe, die google.js benutzt
 const MN=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 let dateien={},n=0,log=[],kaputt=null,popups=0;
@@ -52,7 +54,7 @@ const kopf=(job,blatt)=>{const d=Object.values(dateien).find(x=>x.job===job&&!x.
 async function verb(p){await p.click('#gan');await p.click('#gja');await p.waitForFunction(()=>/✓|Mit Google verb|noch nicht|Häkchen|Kein Platz/.test(document.getElementById('gtext').textContent+document.getElementById('sync').textContent)&&!/freiwillig/.test(document.getElementById('gtext').textContent)||/Häkchen|abgebrochen/.test(document.getElementById('gtext').textContent));await ruhe(p)}
 async function eintrag(p,d,a,b){await p.click('#add');await p.fill('#ed',d);await p.fill('#ec',a);await p.fill('#eg',b);await p.click('#esv')}
 const sync=async(p,t)=>{await p.waitForTimeout(1700);await ruhe(p);const s=await p.textContent('#sync');if(t!==undefined)assert.match(s,t);return s};
-(async()=>{const b=await chromium.launch();
+(async()=>{const b=await chromium.launch({env:{...process.env,TZ:'Europe/Berlin'}});   // document.lastModified richtet sich nach TZ, nicht nach timezoneId
  // 0 ohne Kennung: reine Handy-Fassung, private Daten unberührt
  global.ohneId=1;let p=await geraet(b);
  assert(await p.isHidden('#gkarte'));await p.evaluate(()=>localStorage.setItem('marcel-stempelzeit-v1','PRIVAT'));
@@ -75,6 +77,10 @@ const sync=async(p,t)=>{await p.waitForTimeout(1700);await ruhe(p);const s=await
  // Tippfehler: alten Wert unter den Einstellungen löschen, dann gilt der neue überall
  await p.click('[data-h]');await p.click('#yes');await sync(p,/✓/);assert.equal(kopf('Hauptjob','Januar 2026')[0],35);assert.deepEqual(p.fehler,[]);
  dateien={};console.log('ok 0b');
+ // 0c Browser zeigt noch die alte Fassung: App holt sich beim Öffnen die neue, genau einmal
+ global.altFassung=1;global.geladen=0;p=await geraet(b);await p.waitForFunction(()=>!document.title.startsWith('ALT'));await p.waitForTimeout(500);
+ assert.match(await p.textContent('#stand'),/^Fassung vom \d\d\.\d\d\.\d{4}, \d\d:\d\d Uhr$/);assert.equal(global.geladen,2);assert.deepEqual(p.fehler,[]);
+ global.geladen=0;p=await geraet(b);await p.waitForTimeout(500);assert.equal(global.geladen,1);console.log('ok 0c');
  // 1 verbinden + anlegen
  p=await geraet(b);await p.click('#wage');await p.keyboard.type('20');
  await eintrag(p,'2026-12-01','05:15','17:00');await eintrag(p,'2026-12-02','22:00','06:00');
