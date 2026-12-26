@@ -106,6 +106,11 @@ Diese Datei beschreibt den aktuellen Stand der App, damit in diesem Projekt dire
 - Liest `Hauptjob_*.csv` und `Minijob_*.csv` zurück in die App, z. B. beim Wechsel des Geräts oder Browsers. Vorhandene Einträge bleiben unverändert, doppelt kommt nichts.
 - Der Verdienst wird mit den Einstellungen berechnet, die am jeweiligen Tag galten, also vorher den Stundenlohn prüfen.
 
+## Eigenes Icon für die Claude-Fassung
+
+- claude.ai gibt beim Installieren eines Artifacts sein eigenes Icon vor. Deshalb kann die GitHub-Pages-Fassung als Einstieg dienen: einmal `…/Stempelzeit/#claude=<Artifact-ID>` öffnen, dann führt das installierte Stempelzeit-Icon direkt ins Artifact.
+- Die ID liegt nur auf dem Gerät (`marcel-stempelzeit-claude`). `#claude=aus` löst die Verbindung, lokale Einträge bleiben unberührt.
+
 ## Abgleich Handy und PC
 
 - Läuft nur im Claude-Artifact (Fähigkeiten `db` und `user`), privat pro Claude-Konto. Auf GitHub Pages oder als Datei bleibt alles nur auf dem Gerät.

@@ -7,6 +7,23 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png"> 
 <title>Stempelzeit © Marcel Diez</title>
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>
+/* Eigenes Icon für die Claude-Fassung: claude.ai gibt beim Installieren sein eigenes Icon vor.
+   Wer diese Seite einmal mit #claude=<Artifact-ID> öffnet, landet danach über das installierte Icon direkt im Artifact.
+   #claude=aus löst die Verbindung wieder. Die Einträge auf diesem Gerät bleiben unberührt. */
+var CLAUDE_ZIEL='';
+(function(){
+  if(window.claude||window.top!==window.self)return;
+  try{
+    var K='marcel-stempelzeit-claude',m=/^#claude=([A-Za-z0-9]{10,40}|aus)$/.exec(location.hash);
+    if(m&&m[1]==='aus'){localStorage.removeItem(K);history.replaceState(null,'',location.pathname);return}
+    if(m){localStorage.setItem(K,m[1]);CLAUDE_ZIEL='https://claude.ai/artifact/'+m[1];return}
+    var id=localStorage.getItem(K);
+    if(id&&/^[A-Za-z0-9]{10,40}$/.test(id)){document.documentElement.style.visibility='hidden';location.replace('https://claude.ai/artifact/'+id)}
+  }catch(e){}
+})();
+</script>
 <meta name="claude:search" content="Zeiterfassung als dunkle Web-App: Kommen und Gehen stempeln, für Hauptjob und Minijob. Rechnet Pausen, Überstunden, Urlaub, Krankheitstage und Bruttolohn pro Monat aus und exportiert nach Excel. Auch: Stempeluhr, Arbeitszeiterfassung, Stundenzettel.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -160,6 +177,8 @@ body.mini .haupt-only{display:none}
 <div class="dlg" id="edlg"><div class="box"><p id="etx">Eintrag bearbeiten</p><label>Datum<input id="ed" type="date"></label><div class="row" style="margin:10px 0"><label>Kommen<input id="ec" type="time"></label><label>Gehen<input id="eg" type="time"></label></div><p id="emsg"></p><div class="btns"><button id="eno">Abbrechen</button><button id="esv">Speichern</button></div></div></div>
 
 <div class="dlg" id="udlg"><div class="box"><p id="utx">Urlaub eintragen</p><div class="row" style="margin:10px 0"><label>Von<input id="uf" type="date"></label><label>Bis<input id="ut" type="date"></label></div><p class="hint" id="uhint" style="margin:0 0 10px"></p><p id="umsg"></p><div class="btns"><button id="uno">Abbrechen</button><button id="usv">Speichern</button></div></div></div>
+
+<div class="dlg" id="cdlg"><div class="box"><p>✓ Mit Claude verbunden</p><p class="hint" style="margin:0 0 12px">Das Stempelzeit-Icon öffnet auf diesem Gerät ab jetzt die Fassung in Claude. Ist die Stempelzeit hier noch nicht installiert, tippe auf „Installieren“ oder im Browser-Menü auf „App installieren“.</p><button id="cinst" hidden style="width:100%;padding:14px;font-size:15px;margin-bottom:10px;background:var(--gr)">Installieren</button><div class="btns"><button id="caus">Trennen</button><button id="cauf">Öffnen</button></div></div></div>
 
 <script>
 var KEY='marcel-stempelzeit-v1';
@@ -731,6 +750,17 @@ function syncSpaeter(ms){if(!SR)return;clearTimeout(sTimer);sTimer=setTimeout(ab
       knopf.onclick=function(){dt.install.request().then(function(e){if(e==='installed')knopf.hidden=true}).catch(function(){})};
     });
   }).catch(function(){});
+})();
+
+/* ---------- Icon mit der Claude-Fassung verbinden (siehe Kopf der Seite) ---------- */
+if(CLAUDE_ZIEL)(function(){
+  var frage=null,knopf=document.getElementById('cinst');
+  document.getElementById('cdlg').className='dlg on';
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();frage=e;knopf.hidden=false});
+  window.addEventListener('appinstalled',function(){knopf.hidden=true});
+  knopf.onclick=function(){if(frage){frage.prompt();frage=null;knopf.hidden=true}};
+  document.getElementById('cauf').onclick=function(){location.href=CLAUDE_ZIEL};
+  document.getElementById('caus').onclick=function(){location.hash='claude=aus';location.reload()};
 })();
 
 render();setInterval(render,1000);
