@@ -179,6 +179,9 @@ function geloescht(job,s){
   Object.keys(G.done[job]).forEach(function(id){if(!s[id])r[id]=1});
   return r;
 }
+function anzahl(){return JOBS.reduce(function(n,job){return n+Object.keys(soll(job)).length},0)}
+// Browser ohne Einträge, z. B. weil der Einrichtungslink nicht dort geöffnet wurde, wo die App sonst läuft
+function leer(){return !anzahl()&&JOBS.every(function(job){return !Object.keys(G.done[job]).length})}
 function offen(){
   var n=0;
   JOBS.forEach(function(job){
@@ -303,7 +306,7 @@ function uebertragen(){
   clearTimeout(uhr);
   if(laeuft){nochmal=true;return Promise.resolve()}
   laeuft=true;nochmal=false;el('gtext').textContent='Wird in deine Google-Tabelle übertragen …';
-  return abgeglichen().then(function(){return jobUebertragen('Hauptjob')}).then(function(v){return jobUebertragen('Minijob').then(function(w){return v.concat(w)})}).then(function(voll){
+  return abgeglichen().then(function(){if(leer())throw fehler('leer');return jobUebertragen('Hauptjob')}).then(function(v){return jobUebertragen('Minijob').then(function(w){return v.concat(w)})}).then(function(voll){
     laeuft=false;zeigen();
     if(voll.length)el('gtext').textContent='Kein Platz in der Google-Tabelle: '+voll.filter(function(x,i){return voll.indexOf(x)===i}).join(', ')+'. Die Zeiten bleiben in der App.';
     if(nochmal)return uebertragen();
@@ -326,11 +329,16 @@ function zeigen(e){
   el('gkarte').hidden=!G;if(!G)return;
   el('gjetzt').textContent=G.an?'In Google-Tabelle übertragen':'Mit Google verbinden';
   JOBS.forEach(function(j){el('gl-'+j).href='https://docs.google.com/spreadsheets/d/'+encodeURIComponent(G[ART[j].kurz])+'/edit'});
-  var n=G.an?offen():0;
+  if((!e||e.code==='leer')&&leer()){
+    el('gtext').textContent='In diesem Browser hat die App keine Einträge, deshalb wird nichts übertragen. Bitte den Einrichtungslink dort öffnen, wo du deine Zeiten siehst.';
+    return;
+  }
+  var n=G.an?offen():0,a=anzahl();
   el('gtext').textContent=(e?meldung(e)+' ':'')+(!G.an?'Einmal verbinden, dann trägt die App deine Zeiten in deine Google-Tabellen ein.'
-    :n?(n===1?'1 Änderung':n+' Änderungen')+' seit der letzten Übertragung von diesem Gerät.':e?'':'✓ Alles in deinen Google-Tabellen.');
+    :n?(n===1?'1 Änderung':n+' Änderungen')+' seit der letzten Übertragung von diesem Gerät.':e?'':'✓ Alles in deinen Google-Tabellen ('+(a===1?'1 Eintrag':a+' Einträge')+').');
 }
 el('gjetzt').onclick=function(){
+  if(leer()&&syncFertig()){zeigen();return}
   anmelden().then(function(){G.an=true;merken();return uebertragen()}).catch(zeigen);
 };
 /* Nach dem Ausstempeln (Fingertipp, darf Google fragen). true = Google-Fenster geht auf; dann darf der Browser im selben
@@ -344,7 +352,8 @@ window.googleStempel=function(){
 };
 // Nach jeder anderen Änderung still übertragen, solange der Zugang noch gilt
 window.googleGeaendert=function(){
-  if(!G||!G.an)return;
+  if(!G)return;
+  if(!G.an){zeigen();return}
   if(laeuft){nochmal=true;return}
   clearTimeout(uhr);
   uhr=setTimeout(function(){if(gueltig()&&navigator.onLine!==false)uebertragen();else zeigen()},1500);

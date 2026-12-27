@@ -66,12 +66,18 @@ async function verbinden(p){if(await p.isVisible('#gdlg'))await p.click('#gja');
 (async()=>{const b=await chromium.launch();
   // 1 ohne Link unsichtbar, ungültiger Link
   let p=await geraet(b,false,'');assert(await p.isHidden('#gkarte'));p=await geraet(b,false,'#tabelle=abc');assert(await p.isHidden('#gkarte'));assert.match(await p.textContent('#xmsg'),/ungültig/);
+  // 1b Browser ohne Einträge: kein Google-Fenster, kein Zugriff, kein Haken. Mit dem ersten Eintrag geht es normal weiter
+  p=await geraet(b,false);await p.click('#gja');await p.waitForFunction(()=>window.google);await p.click('#gjetzt');
+  assert.match(await text(p),/keine Einträge/);assert.equal(popups,0);assert(!log.length);
+  await p.evaluate(()=>{const k='marcel-stempelzeit-google-v1',g=JSON.parse(localStorage.getItem(k));g.an=true;localStorage.setItem(k,JSON.stringify(g))});
+  await p.reload();assert.match(await text(p),/keine Einträge/);assert.deepEqual(p.fehler,[]);
+  p=await geraet(b,false);await p.click('#gja');await eintrag(p,'2026-12-01','05:15','17:00');assert.match(await text(p),/Einmal verbinden/);console.log('ok 1');
   // 2 Handy: Einträge, verbinden. Minijob-Bestand von Hand bleibt, auch in alten Monaten
   Object.assign(sh(D[M],'Oktober 2026').cells,{B8:46300,C8:.5,D8:.6,I8:'Einrichtertätigkeit'});Object.assign(sh(D[M],'November 2026').cells,{B9:46340,C9:.5,D9:.6,I9:'von Hand'});
   p=await geraet(b,true);assert(await p.isVisible('#gdlg'));assert(!/tabelle/.test(p.url()));await p.click('#gja');
   await eintrag(p,'2026-12-01','05:15','17:00');await eintrag(p,'2026-11-30','06:00','14:00');
   await p.click('#uadd');await p.fill('#uf','2026-12-28');await p.fill('#ut','2027-01-05').catch(()=>{});await p.click('#usv');
-  await verbinden(p);
+  await verbinden(p);assert.match(await text(p),/\(8 Einträge\)/);
   assert.deepEqual(echte(H,'Dezember 2026').map(x=>x.slice(0,3)),[[46357,315,''],[46384,'-','Urlaub'],[46385,'-','Urlaub'],[46386,'-','Urlaub'],[46387,'-','Urlaub']]);
   assert.deepEqual(zeilen(H,'Januar 2027').map(x=>x[4]||x[2]),['Feiertag: Neujahr','Urlaub','Urlaub','Feiertag: Heilige Drei Könige']);
   assert.equal(sh(D[H],'Dezember 2026').cells.N8,45);assert.match(sh(D[H],'Übersicht').cells.K17,/^=SIGN/);console.log('ok 2');
