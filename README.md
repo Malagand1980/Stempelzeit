@@ -120,6 +120,16 @@ Diese Datei beschreibt den aktuellen Stand der App, damit in diesem Projekt dire
 - Firestore: `stempelzeit/<uid>/monate/<JJJJ-MM|status>`, gleicher Aufbau wie im Claude-Artifact.
 - Ohne Einrichtungslink bleibt alles nur auf dem Gerät.
 
+## Übertragung in die Google-Tabellen
+
+- `google.js` trägt Hauptjob und Minijob in zwei vorhandene Google-Tabellen ein, zusätzlich zum Excel-Export. Aufbau und Aussehen wie die Excel-Tabellen.
+- Einrichtung einmal pro Gerät: `https://malagand1980.github.io/Stempelzeit/#tabelle=<{"h":ID,"m":ID,"mail":Konto} als Base64url>` öffnen, „Weiter“, dann „Mit Google verbinden“. Die Kennungen liegen nur auf dem Gerät (`marcel-stempelzeit-google-v1`), nicht im Repository.
+- Übertragen wird nach „Gehen“, nach jeder Änderung, solange der Google-Zugang gilt (eine Stunde), und über den Knopf. Die App vergleicht jedes Mal mit der Tabelle und schreibt nur Unterschiede, Handy und PC dürfen also beide übertragen. Vorher wartet sie auf den Abgleich.
+- Zeilen ohne App-ID (von Hand) bleiben stehen. Die Minijob-Tabelle fasst die App erst ab November 2026 an.
+- Am Handy öffnet ein Fingertipp nur ein Fenster. Fragt Google nach dem „Gehen“ nach, kommt die Excel-Datei deshalb über „Nach Excel exportieren“.
+- Dieselbe Client-ID wie `app/`, aber die Berechtigung `spreadsheets`, weil die App die Tabellen nicht selbst angelegt hat. Google zeigt deshalb beim ersten Mal „Google hat diese App nicht überprüft“.
+- Test: `node test/test-google.js`.
+
 ## Hinweise für Änderungen
 
 - Gespeicherte Einträge werden bei Regeländerungen **nicht** automatisch neu berechnet. Sie aktualisieren sich erst, wenn man sie mit ✎ neu speichert (Urlaub: löschen und neu eintragen).
