@@ -86,6 +86,8 @@ input:focus{outline:0;border-color:var(--cy);box-shadow:0 0 12px rgba(56,232,255
 .hint{font-size:12px;color:var(--mu);margin:8px 0 0}
 .tag{display:inline-block;font-size:11px;color:var(--am);border:1px solid rgba(255,180,61,.5);border-radius:6px;padding:0 5px;margin-left:6px;font-family:system-ui,sans-serif}
 #xp{margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(255,180,61,.14);color:var(--am);border:1px solid rgba(255,180,61,.45)}
+#gjetzt{margin-top:10px;width:100%;padding:12px;font-size:14px;background:rgba(0,224,138,.14);color:var(--gr);border:1px solid rgba(0,224,138,.45)}
+#gkarte a{color:var(--cy)}#gno{background:var(--mu)}#gja{background:var(--gr);color:#02150e}
 #flogin{width:100%;padding:12px;font-size:14px;margin:0 0 12px;background:rgba(56,232,255,.12);color:var(--cy);border:1px solid var(--ln)}
 #fkonto button{font:inherit;padding:4px 8px;border-radius:8px;background:none;color:var(--cy);text-decoration:underline}
 #sync{font-size:13px;color:var(--cy);margin:0 0 8px;min-height:18px}
@@ -155,6 +157,13 @@ body.mini .haupt-only{display:none}
   </div>
 </div>
 
+<div class="card" id="gkarte" hidden>
+  <p class="h">Google-Tabelle</p>
+  <p class="hint" id="gtext" style="margin:0" role="status"></p>
+  <button id="gjetzt">Mit Google verbinden</button>
+  <p class="hint" style="margin-top:12px"><a id="gl-Hauptjob" target="_blank" rel="noopener">Hauptjob öffnen</a> · <a id="gl-Minijob" target="_blank" rel="noopener">Minijob öffnen</a></p>
+</div>
+
 <div class="bar"><div>
   <div><div class="l">9-Std.-Countdown</div><div class="v" id="cd">–</div></div>
   <div style="text-align:center"><div class="l" id="hl">Stunden (Monat)</div><div class="v" id="hrs">00:00</div></div>
@@ -167,6 +176,8 @@ body.mini .haupt-only{display:none}
 <div class="dlg" id="udlg"><div class="box"><p id="utx">Urlaub eintragen</p><div class="row" style="margin:10px 0"><label>Von<input id="uf" type="date"></label><label>Bis<input id="ut" type="date"></label></div><p class="hint" id="uhint" style="margin:0 0 10px"></p><p id="umsg"></p><div class="btns"><button id="uno">Abbrechen</button><button id="usv">Speichern</button></div></div></div>
 
 <div class="dlg" id="fdlg"><div class="box"><p>Handy und PC abgleichen</p><p class="hint" style="margin:0 0 12px">Dieses Gerät mit dem Firebase-Projekt „<span id="fproj"></span>“ verbinden? Deine Einträge werden dort gespeichert. Nur weitermachen, wenn du den Link selbst eingerichtet hast.</p><div class="btns"><button id="fno">Abbrechen</button><button id="fja">Verbinden</button></div></div></div>
+
+<div class="dlg" id="gdlg"><div class="box"><p>Google-Tabelle verbinden</p><p class="hint" style="margin:0 0 12px">Die App trägt deine Zeiten dann in die Tabellen „Hauptjob Zeiterfassung“ und „Minijob Zeiterfassung“ von <span id="gkonto"></span> ein. Nur weitermachen, wenn du den Link selbst angefordert hast.</p><div class="btns"><button id="gno">Abbrechen</button><button id="gja">Weiter</button></div></div></div>
 
 <script>
 var KEY='marcel-stempelzeit-v1';
@@ -188,7 +199,7 @@ if(S.mopen===undefined)S.mopen=null;
 if(S.mode!=='mini')S.mode='haupt';
 var lastHtml='',pendingId=null,pendingU='';   // pendingU: 'urlaub', 'krank' oder '' (Stempeleintrag)
 function lokalSpeichern(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-function save(ms){lokalSpeichern();syncSpaeter(ms||100)}
+function save(ms){lokalSpeichern();syncSpaeter(ms||100);if(window.googleGeaendert)googleGeaendert()}
 function pad(n){return (n<10?'0':'')+n}
 function hm(m){return pad(Math.floor(m/60))+':'+pad(m%60)}
 function eur(x){return x.toLocaleString('de-DE',{style:'currency',currency:'EUR'})}
@@ -365,14 +376,20 @@ function ausstempeln(mini,now){
   if(mini){
     S.mdays.push({id:now.getTime(),date:dkey(od),c:c,g:g});
     S.mopen=null;save();render();
-    exportMini(true);
+    nachGehen(exportMini);
   }else{
     var r=calc(c,g,dkey(od));
     S.days.push({id:now.getTime(),date:dkey(od),c:c,g:g,net:r.net,pay:r.pay});
     S.open=null;save();render();
-    exportHaupt(true);
+    nachGehen(exportHaupt);
   }
   return g;
+}
+// Google-Tabelle und Excel-Datei. Am Handy öffnet ein Fingertipp nur ein Fenster: Fragt Google nach, kommt die Excel-Datei über den Knopf.
+function nachGehen(excel){
+  var fenster=window.googleStempel&&googleStempel();
+  if(fenster&&navigator.canShare&&!DL)document.getElementById('xmsg').textContent='Für die Excel-Datei bitte „Nach Excel exportieren“ antippen.';
+  else excel(true);
 }
 // Hinweis nach automatischem Ausstempeln (bleibt bis zum nächsten Stempeln stehen)
 var autoMsg='';
@@ -596,7 +613,7 @@ document.getElementById('imf').onchange=function(){
    data/users/<id>/JJJJ-MM  { i: { d<ID>|m<ID>|u<Datum>|k<Datum>: {…, x:0|1} } }   (x:1 = gelöscht)
    data/users/<id>/status   { i: { set, open, mopen, h<Datum>: frühere Werte bis zum Tag davor } }
    SB merkt sich den zuletzt abgeglichenen Stand. So ist erkennbar, welche Seite etwas geändert hat. */
-var SKEY='marcel-stempelzeit-sync-v1',SB={},SR=null,sIds=null,sCol=null,sBusy=false,sAgain=false,sTimer=null;
+var SKEY='marcel-stempelzeit-sync-v1',SB={},SR=null,sIds=null,sCol=null,sBusy=false,sAgain=false,sTimer=null,sFertig=false;
 var S_STD=canon({wage:25,ot:25,ct:7.5,sh:'06:00',uz:30});
 function canon(o){if(o===null||typeof o!=='object')return JSON.stringify(o);return '{'+Object.keys(o).sort().map(function(k){return JSON.stringify(k)+':'+canon(o[k])}).join(',')+'}'}
 function syncText(t){document.getElementById('sync').textContent=t}
@@ -634,7 +651,7 @@ function uebernehmen(neu){
   });
   ['days','mdays','urlaub','krank'].forEach(function(l){S[l].sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:(a.c||0)-(b.c||0)})});
   Object.keys(f).forEach(function(k){var el=document.getElementById(f[k]);if(el!==document.activeElement)el.value=S.set[k]});
-  lokalSpeichern();render();
+  lokalSpeichern();render();if(window.googleGeaendert)googleGeaendert();
 }
 function basisSpeichern(){try{localStorage.setItem(SKEY,JSON.stringify({id:sIds,b:SB}))}catch(e){}}
 // Drei-Wege-Vergleich: lokal (l), gemeinsam (r), zuletzt abgeglichen (b). Ergebnis: was hierher und was hinaus muss
@@ -669,7 +686,7 @@ function abgleichen(){
   uebernehmen(v.rein);basisSpeichern();
   Object.keys(v.raus).forEach(function(k){var a=k.split('/');(docs[a[0]]=docs[a[0]]||{})[a[1]]=JSON.parse(v.raus[k])});
   var liste=Object.keys(docs);
-  if(!liste.length){syncText('✓ Handy und PC abgeglichen');return}
+  if(!liste.length){sFertig=true;syncText('✓ Handy und PC abgeglichen');return}
   sBusy=true;syncText(navigator.onLine===false?'Ohne Netz: Einträge sind auf diesem Gerät gespeichert':'Wird abgeglichen …');
   liste.reduce(function(p,d){return p.then(function(){
     var ref=sCol.doc(d),da=Object.keys(SR).some(function(k){return k.indexOf(d+'/')===0});
@@ -693,11 +710,13 @@ function lesen(q){
   q.docs.forEach(function(d){var i=(d.data()||{}).i||{};Object.keys(i).forEach(function(n){neu[d.id+'/'+n]=canon(i[n])})});
   return neu;
 }
-function syncSpaeter(ms){if(!SR)return;clearTimeout(sTimer);sTimer=setTimeout(abgleichen,ms)}
+// Für die Google-Tabelle: true, wenn dieses Gerät auf dem gemeinsamen Stand ist (oder es keinen Abgleich gibt)
+function syncFertig(){var da=false;try{da=!!localStorage.getItem('marcel-stempelzeit-firebase')}catch(e){}return !da||(!!SR&&sFertig&&!sBusy)}
+function syncSpaeter(ms){sFertig=false;if(!SR)return;clearTimeout(sTimer);sTimer=setTimeout(abgleichen,ms)}
 // Jeder Ausgang schreibt etwas in die Zeile, damit ein fehlender Abgleich nie unbemerkt bleibt
 var sUhr=null,sStop=null;
 function syncWartet(){syncText('Verbinde …');clearTimeout(sUhr);sUhr=setTimeout(function(){syncText('Noch keine Verbindung: Einträge sind auf diesem Gerät gespeichert')},10000)}
-function syncAus(t){clearTimeout(sUhr);clearTimeout(sTimer);SR=null;syncText(t)}
+function syncAus(t){sFertig=false;clearTimeout(sUhr);clearTimeout(sTimer);SR=null;syncText(t)}
 function grund(e){return e&&(e.code||e.message)?' ('+String(e.code||e.message).slice(0,60)+')':''}
 // Gemeinsamer Teil für beide Speicher: id = Konto, col = Sammlung mit onSnapshot/get/doc(id).set|update
 function syncStart(id,col){
@@ -813,5 +832,6 @@ else (function(){
 
 render();setInterval(render,1000);
 </script>
+<script src="google.js"></script>
 </body>
 </html>
